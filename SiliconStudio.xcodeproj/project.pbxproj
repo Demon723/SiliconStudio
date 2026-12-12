@@ -1,0 +1,418 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA1000000000000000000001 /* SiliconStudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000001 /* SiliconStudioApp.swift */; };
+		AA1000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000002 /* ContentView.swift */; };
+		AA1000000000000000000003 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000003 /* Models.swift */; };
+		AA1000000000000000000004 /* AIHardwareOrchestrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000004 /* AIHardwareOrchestrator.swift */; };
+		AA1000000000000000000005 /* Hardware3DViewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000005 /* Hardware3DViewport.swift */; };
+		AA1000000000000000000006 /* ManufacturingExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000006 /* ManufacturingExporter.swift */; };
+		AA1000000000000000000007 /* SimulationEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000007 /* SimulationEngine.cpp */; };
+		AA1000000000000000000008 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA200000000000000000000B /* Assets.xcassets */; };
+		AA1000000000000000000009 /* DesignViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA200000000000000000000C /* DesignViews.swift */; };
+		AA100000000000000000000A /* DesignRuleEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA200000000000000000000D /* DesignRuleEngine.swift */; };
+		AA100000000000000000000B /* FirmwareGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA200000000000000000000E /* FirmwareGenerator.swift */; };
+		AA100000000000000000000C /* ComponentAdvisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA200000000000000000000F /* ComponentAdvisor.swift */; };
+		AA100000000000000000000D /* SignalIntegrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000010 /* SignalIntegrity.swift */; };
+		AA1000000000000000000025 /* DesignVerification.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000025 /* DesignVerification.swift */; };
+		AA1000000000000000000027 /* ElectricalValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000027 /* ElectricalValidator.swift */; };
+		AA1000000000000000000028 /* ElectricalRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000028 /* ElectricalRepair.swift */; };
+		AA1000000000000000000026 /* PinDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000026 /* PinDatabase.swift */; };
+		AA100000000000000000000E /* MechanicalAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000011 /* MechanicalAnalysis.swift */; };
+		AA100000000000000000000F /* HardwareDiff.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000012 /* HardwareDiff.swift */; };
+		AA1000000000000000000010 /* WebShareExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000013 /* WebShareExporter.swift */; };
+		AA1000000000000000000011 /* VoiceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000014 /* VoiceController.swift */; };
+		AA1000000000000000000012 /* DesignTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000015 /* DesignTimeline.swift */; };
+		AA1000000000000000000013 /* LODTiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000016 /* LODTiers.swift */; };
+		AA1000000000000000000019 /* ComponentLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000019 /* ComponentLibrary.swift */; };
+		AA1000000000000000000020 /* WebSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000020 /* WebSearch.swift */; };
+		AA1000000000000000000014 /* HardwareAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000017 /* HardwareAgent.swift */; };
+		AA1000000000000000000015 /* GazeCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000018 /* GazeCommands.swift */; };
+		AA1000000000000000000021 /* GenerationEffectWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000021 /* GenerationEffectWebView.swift */; };
+		AA1000000000000000000022 /* Glass.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000022 /* Glass.swift */; };
+		AA1000000000000000000023 /* SilliBrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000023 /* SilliBrain.swift */; };
+		AA1000000000000000000024 /* RealPartsCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000024 /* RealPartsCatalog.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		AA2000000000000000000000 /* SiliconStudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SiliconStudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA2000000000000000000001 /* SiliconStudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiliconStudioApp.swift; sourceTree = "<group>"; };
+		AA2000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		AA2000000000000000000003 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		AA2000000000000000000004 /* AIHardwareOrchestrator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIHardwareOrchestrator.swift; sourceTree = "<group>"; };
+		AA2000000000000000000005 /* Hardware3DViewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hardware3DViewport.swift; sourceTree = "<group>"; };
+		AA2000000000000000000006 /* ManufacturingExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManufacturingExporter.swift; sourceTree = "<group>"; };
+		AA2000000000000000000007 /* SimulationEngine.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SimulationEngine.cpp; sourceTree = "<group>"; };
+		AA2000000000000000000008 /* SimulationEngine.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = SimulationEngine.hpp; sourceTree = "<group>"; };
+		AA2000000000000000000009 /* SimulationEngineC.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SimulationEngineC.h; sourceTree = "<group>"; };
+		AA200000000000000000000A /* SiliconStudio-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "SiliconStudio-Bridging-Header.h"; sourceTree = "<group>"; };
+		AA200000000000000000000B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AA200000000000000000000C /* DesignViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignViews.swift; sourceTree = "<group>"; };
+		AA200000000000000000000D /* DesignRuleEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignRuleEngine.swift; sourceTree = "<group>"; };
+		AA200000000000000000000E /* FirmwareGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirmwareGenerator.swift; sourceTree = "<group>"; };
+		AA200000000000000000000F /* ComponentAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponentAdvisor.swift; sourceTree = "<group>"; };
+		AA2000000000000000000010 /* SignalIntegrity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalIntegrity.swift; sourceTree = "<group>"; };
+		AA2000000000000000000025 /* DesignVerification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignVerification.swift; sourceTree = "<group>"; };
+		AA2000000000000000000027 /* ElectricalValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElectricalValidator.swift; sourceTree = "<group>"; };
+		AA2000000000000000000028 /* ElectricalRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElectricalRepair.swift; sourceTree = "<group>"; };
+		AA2000000000000000000026 /* PinDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinDatabase.swift; sourceTree = "<group>"; };
+		AA2000000000000000000011 /* MechanicalAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MechanicalAnalysis.swift; sourceTree = "<group>"; };
+		AA2000000000000000000012 /* HardwareDiff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareDiff.swift; sourceTree = "<group>"; };
+		AA2000000000000000000013 /* WebShareExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebShareExporter.swift; sourceTree = "<group>"; };
+		AA2000000000000000000014 /* VoiceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceController.swift; sourceTree = "<group>"; };
+		AA2000000000000000000015 /* DesignTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTimeline.swift; sourceTree = "<group>"; };
+		AA2000000000000000000016 /* LODTiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LODTiers.swift; sourceTree = "<group>"; };
+		AA2000000000000000000019 /* ComponentLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponentLibrary.swift; sourceTree = "<group>"; };
+		AA2000000000000000000020 /* WebSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSearch.swift; sourceTree = "<group>"; };
+		AA2000000000000000000017 /* HardwareAgent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareAgent.swift; sourceTree = "<group>"; };
+		AA2000000000000000000018 /* GazeCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GazeCommands.swift; sourceTree = "<group>"; };
+		AA2000000000000000000021 /* GenerationEffectWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerationEffectWebView.swift; sourceTree = "<group>"; };
+		AA2000000000000000000022 /* Glass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glass.swift; sourceTree = "<group>"; };
+		AA2000000000000000000023 /* SilliBrain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SilliBrain.swift; sourceTree = "<group>"; };
+		AA2000000000000000000024 /* RealPartsCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealPartsCatalog.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AA3000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA4000000000000000000000 = {
+			isa = PBXGroup;
+			children = (
+				AA4000000000000000000001 /* SiliconStudio */,
+				AA4000000000000000000002 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AA4000000000000000000001 /* SiliconStudio */ = {
+			isa = PBXGroup;
+			children = (
+				AA2000000000000000000001 /* SiliconStudioApp.swift */,
+				AA2000000000000000000002 /* ContentView.swift */,
+				AA2000000000000000000003 /* Models.swift */,
+				AA2000000000000000000004 /* AIHardwareOrchestrator.swift */,
+				AA2000000000000000000006 /* ManufacturingExporter.swift */,
+				AA200000000000000000000D /* DesignRuleEngine.swift */,
+				AA200000000000000000000E /* FirmwareGenerator.swift */,
+				AA200000000000000000000F /* ComponentAdvisor.swift */,
+				AA2000000000000000000010 /* SignalIntegrity.swift */,
+				AA2000000000000000000025 /* DesignVerification.swift */,
+				AA2000000000000000000027 /* ElectricalValidator.swift */,
+				AA2000000000000000000028 /* ElectricalRepair.swift */,
+				AA2000000000000000000026 /* PinDatabase.swift */,
+				AA2000000000000000000011 /* MechanicalAnalysis.swift */,
+				AA2000000000000000000012 /* HardwareDiff.swift */,
+				AA2000000000000000000013 /* WebShareExporter.swift */,
+				AA2000000000000000000014 /* VoiceController.swift */,
+				AA2000000000000000000015 /* DesignTimeline.swift */,
+				AA2000000000000000000016 /* LODTiers.swift */,
+				AA2000000000000000000019 /* ComponentLibrary.swift */,
+				AA2000000000000000000020 /* WebSearch.swift */,
+				AA2000000000000000000017 /* HardwareAgent.swift */,
+				AA2000000000000000000018 /* GazeCommands.swift */,
+				AA2000000000000000000022 /* Glass.swift */,
+				AA2000000000000000000023 /* SilliBrain.swift */,
+				AA2000000000000000000024 /* RealPartsCatalog.swift */,
+				AA4000000000000000000003 /* Views */,
+				AA4000000000000000000004 /* Core */,
+				AA200000000000000000000B /* Assets.xcassets */,
+				AA200000000000000000000A /* SiliconStudio-Bridging-Header.h */,
+			);
+			path = SiliconStudio;
+			sourceTree = "<group>";
+		};
+		AA4000000000000000000002 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AA2000000000000000000000 /* SiliconStudio.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AA4000000000000000000003 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				AA2000000000000000000005 /* Hardware3DViewport.swift */,
+				AA200000000000000000000C /* DesignViews.swift */,
+				AA2000000000000000000021 /* GenerationEffectWebView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		AA4000000000000000000004 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				AA2000000000000000000007 /* SimulationEngine.cpp */,
+				AA2000000000000000000008 /* SimulationEngine.hpp */,
+				AA2000000000000000000009 /* SimulationEngineC.h */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AA5000000000000000000001 /* SiliconStudio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA7000000000000000000002 /* Build configuration list for PBXNativeTarget "SiliconStudio" */;
+			buildPhases = (
+				AA6000000000000000000001 /* Sources */,
+				AA3000000000000000000001 /* Frameworks */,
+				AA6000000000000000000002 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SiliconStudio;
+			productName = SiliconStudio;
+			productReference = AA2000000000000000000000 /* SiliconStudio.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA8000000000000000000000 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					AA5000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = AA7000000000000000000001 /* Build configuration list for PBXProject "SiliconStudio" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = AA4000000000000000000000;
+			productRefGroup = AA4000000000000000000002 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AA5000000000000000000001 /* SiliconStudio */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AA6000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA1000000000000000000008 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AA6000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA1000000000000000000001 /* SiliconStudioApp.swift in Sources */,
+				AA1000000000000000000002 /* ContentView.swift in Sources */,
+				AA1000000000000000000003 /* Models.swift in Sources */,
+				AA1000000000000000000004 /* AIHardwareOrchestrator.swift in Sources */,
+				AA1000000000000000000005 /* Hardware3DViewport.swift in Sources */,
+				AA1000000000000000000006 /* ManufacturingExporter.swift in Sources */,
+				AA1000000000000000000009 /* DesignViews.swift in Sources */,
+				AA100000000000000000000A /* DesignRuleEngine.swift in Sources */,
+				AA100000000000000000000B /* FirmwareGenerator.swift in Sources */,
+				AA100000000000000000000C /* ComponentAdvisor.swift in Sources */,
+				AA100000000000000000000D /* SignalIntegrity.swift in Sources */,
+				AA1000000000000000000025 /* DesignVerification.swift in Sources */,
+				AA1000000000000000000027 /* ElectricalValidator.swift in Sources */,
+				AA1000000000000000000028 /* ElectricalRepair.swift in Sources */,
+				AA1000000000000000000026 /* PinDatabase.swift in Sources */,
+				AA100000000000000000000E /* MechanicalAnalysis.swift in Sources */,
+				AA100000000000000000000F /* HardwareDiff.swift in Sources */,
+				AA1000000000000000000010 /* WebShareExporter.swift in Sources */,
+				AA1000000000000000000011 /* VoiceController.swift in Sources */,
+				AA1000000000000000000012 /* DesignTimeline.swift in Sources */,
+				AA1000000000000000000013 /* LODTiers.swift in Sources */,
+				AA1000000000000000000019 /* ComponentLibrary.swift in Sources */,
+				AA1000000000000000000020 /* WebSearch.swift in Sources */,
+				AA1000000000000000000021 /* GenerationEffectWebView.swift in Sources */,
+				AA1000000000000000000022 /* Glass.swift in Sources */,
+				AA1000000000000000000023 /* SilliBrain.swift in Sources */,
+				AA1000000000000000000024 /* RealPartsCatalog.swift in Sources */,
+				AA1000000000000000000014 /* HardwareAgent.swift in Sources */,
+				AA1000000000000000000015 /* GazeCommands.swift in Sources */,
+				AA1000000000000000000007 /* SimulationEngine.cpp in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		AA9000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AA9000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		AA9000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = SiliconStudio;
+				INFOPLIST_KEY_LSMinimumSystemVersion = "$(MACOSX_DEPLOYMENT_TARGET)";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "SiliconStudio uses speech recognition for the voice co-pilot.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "SiliconStudio uses the microphone for the voice co-pilot.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.siliconstudio.mac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OBJC_BRIDGING_HEADER = "SiliconStudio/SiliconStudio-Bridging-Header.h";
+			};
+			name = Debug;
+		};
+		AA9000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = SiliconStudio;
+				INFOPLIST_KEY_LSMinimumSystemVersion = "$(MACOSX_DEPLOYMENT_TARGET)";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "SiliconStudio uses speech recognition for the voice co-pilot.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "SiliconStudio uses the microphone for the voice co-pilot.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.siliconstudio.mac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OBJC_BRIDGING_HEADER = "SiliconStudio/SiliconStudio-Bridging-Header.h";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AA7000000000000000000001 /* Build configuration list for PBXProject "SiliconStudio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA9000000000000000000001 /* Debug */,
+				AA9000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA7000000000000000000002 /* Build configuration list for PBXNativeTarget "SiliconStudio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA9000000000000000000003 /* Debug */,
+				AA9000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AA8000000000000000000000 /* Project object */;
+}

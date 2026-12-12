@@ -1,0 +1,53 @@
+# SiliconStudio — R&D build & verification targets
+APP      = SiliconStudio
+SCHEME   = SiliconStudio
+CONFIG   = Debug
+SRC_DIR  = SiliconStudio
+BIN      = .build/silogictests
+
+# Foundation-level sources compiled into the headless logic-test harness.
+# (SwiftUI/SceneKit views are excluded — they need the app target.)
+TEST_SOURCES = \
+	$(SRC_DIR)/Models.swift \
+	$(SRC_DIR)/SilliBrain.swift \
+	$(SRC_DIR)/DesignRuleEngine.swift \
+	$(SRC_DIR)/SignalIntegrity.swift \
+	$(SRC_DIR)/MechanicalAnalysis.swift \
+	$(SRC_DIR)/RealPartsCatalog.swift \
+	$(SRC_DIR)/ComponentLibrary.swift \
+	$(SRC_DIR)/ComponentAdvisor.swift \
+	$(SRC_DIR)/HardwareDiff.swift \
+	$(SRC_DIR)/DesignTimeline.swift \
+	$(SRC_DIR)/FirmwareGenerator.swift \
+	$(SRC_DIR)/GazeCommands.swift \
+	$(SRC_DIR)/ManufacturingExporter.swift \
+	$(SRC_DIR)/WebShareExporter.swift \
+	$(SRC_DIR)/AIHardwareOrchestrator.swift \
+	$(SRC_DIR)/HardwareAgent.swift \
+	$(SRC_DIR)/LODTiers.swift \
+	$(SRC_DIR)/PinDatabase.swift \
+	$(SRC_DIR)/ElectricalValidator.swift \
+	$(SRC_DIR)/ElectricalRepair.swift \
+	$(SRC_DIR)/DesignVerification.swift
+
+.PHONY: all build test clean run
+
+all: build test
+
+build:
+	xcodebuild -project $(APP).xcodeproj -scheme $(SCHEME) -configuration $(CONFIG) build
+
+$(BIN): Tests/LogicTests/main.swift $(TEST_SOURCES) $(SRC_DIR)/Core/SimulationEngine.cpp $(SRC_DIR)/Core/SimulationEngineC.h
+	@mkdir -p .build
+	swiftc -O -import-objc-header $(SRC_DIR)/Core/SimulationEngineC.h \
+		-o $(BIN) Tests/LogicTests/main.swift $(TEST_SOURCES) \
+		$(SRC_DIR)/Core/SimulationEngine.cpp -lc++
+
+test: $(BIN)
+	./$(BIN)
+
+run: build
+	open "$(HOME)/Library/Developer/Xcode/DerivedData/$(APP)-ffztkteqkrsgpredrzxzbkjvlbcp/Build/Products/$(CONFIG)/$(APP).app"
+
+clean:
+	rm -f $(BIN)

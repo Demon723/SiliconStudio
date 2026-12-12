@@ -21,6 +21,7 @@
 		AA100000000000000000000C /* ComponentAdvisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA200000000000000000000F /* ComponentAdvisor.swift */; };
 		AA100000000000000000000D /* SignalIntegrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000010 /* SignalIntegrity.swift */; };
 		AA1000000000000000000025 /* DesignVerification.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000025 /* DesignVerification.swift */; };
+AA1000000000000000000029 /* FreeroutingBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000029 /* FreeroutingBridge.swift */; };
 		AA1000000000000000000027 /* ElectricalValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000027 /* ElectricalValidator.swift */; };
 		AA1000000000000000000028 /* ElectricalRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000028 /* ElectricalRepair.swift */; };
 		AA1000000000000000000026 /* PinDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000026 /* PinDatabase.swift */; };
@@ -59,6 +60,7 @@
 		AA200000000000000000000F /* ComponentAdvisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponentAdvisor.swift; sourceTree = "<group>"; };
 		AA2000000000000000000010 /* SignalIntegrity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalIntegrity.swift; sourceTree = "<group>"; };
 		AA2000000000000000000025 /* DesignVerification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignVerification.swift; sourceTree = "<group>"; };
+AA2000000000000000000029 /* FreeroutingBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreeroutingBridge.swift; sourceTree = "<group>"; };
 		AA2000000000000000000027 /* ElectricalValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElectricalValidator.swift; sourceTree = "<group>"; };
 		AA2000000000000000000028 /* ElectricalRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElectricalRepair.swift; sourceTree = "<group>"; };
 		AA2000000000000000000026 /* PinDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinDatabase.swift; sourceTree = "<group>"; };
@@ -110,6 +112,7 @@
 				AA200000000000000000000F /* ComponentAdvisor.swift */,
 				AA2000000000000000000010 /* SignalIntegrity.swift */,
 				AA2000000000000000000025 /* DesignVerification.swift */,
+				AA2000000000000000000029 /* FreeroutingBridge.swift */,
 				AA2000000000000000000027 /* ElectricalValidator.swift */,
 				AA2000000000000000000028 /* ElectricalRepair.swift */,
 				AA2000000000000000000026 /* PinDatabase.swift */,
@@ -243,6 +246,7 @@
 				AA100000000000000000000C /* ComponentAdvisor.swift in Sources */,
 				AA100000000000000000000D /* SignalIntegrity.swift in Sources */,
 				AA1000000000000000000025 /* DesignVerification.swift in Sources */,
+				AA1000000000000000000029 /* FreeroutingBridge.swift in Sources */,
 				AA1000000000000000000027 /* ElectricalValidator.swift in Sources */,
 				AA1000000000000000000028 /* ElectricalRepair.swift in Sources */,
 				AA1000000000000000000026 /* PinDatabase.swift in Sources */,

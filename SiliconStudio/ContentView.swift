@@ -1447,6 +1447,38 @@ struct ContentView: View {
             }
             let r = DesignVerification.verify(p)
             reply = DesignVerification.summary(r)
+        } else if t.contains("autoroute") || t.contains("freerouting") ||
+                  t == "reroute" || t.contains("rip up") {
+            guard let p = orchestrator.project else {
+                chatMessages.append(ChatMessage(role: "assistant", text: "Generate a device first."))
+                return
+            }
+            if FreeroutingBridge.locateJar() == nil {
+                reply = "freerouting jar not found. Download it from github.com/freerouting/freerouting/releases, " +
+                        "drop it at ~/freerouting.jar (or set FREEROUTING_JAR), then try again. " +
+                        "The built-in router already ran — export the .dsn for manual routing."
+            } else {
+                reply = "Routing with freerouting — this can take a minute on larger boards…"
+                let snapshot = p
+                Task.detached(priority: .userInitiated) {
+                    let result = FreeroutingBridge.route(project: snapshot)
+                    await MainActor.run {
+                        guard let result else {
+                            chatMessages.append(ChatMessage(role: "assistant",
+                                text: "freerouting failed — check the .log next to the exported .dsn."))
+                            return
+                        }
+                        var routed = result.project
+                        routed.id = UUID()
+                        orchestrator.project = routed
+                        orchestrator.waveform = AIHardwareOrchestrator.runSimulation(routed.spice)
+                        let rep = DesignVerification.verify(routed)
+                        chatMessages.append(ChatMessage(role: "assistant",
+                            text: result.message + " — \(rep.grade) \(rep.score)/100, " +
+                                 "\(routed.routedTraces.count) copper segments."))
+                    }
+                }
+            }
         } else if t.contains("verify") || t.contains("optimize") || t.contains("ripple") ||
            t.contains("self-check") || t.contains("self correct") {
             guard orchestrator.project != nil else {

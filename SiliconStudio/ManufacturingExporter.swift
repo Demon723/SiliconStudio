@@ -20,6 +20,9 @@ enum ManufacturingExporter {
         write("\(base).gtl", gerberTopCopper(project), to: &result)
         write("\(base).cir", spiceNetlist(project), to: &result)
         write("\(base).bom.csv", bomCSV(project), to: &result)
+        write("\(base).cpl.csv", cplCSV(project), to: &result)
+        write("\(base).jlcpcb-bom.csv", jlcpcbBOM(project), to: &result)
+        write("\(base).dsn", specctraDSN(project), to: &result)
 
         let stlURL = directory.appendingPathComponent("\(sanitized(project.name))-enclosure.stl")
         let rc = stlURL.path.withCString { path in
@@ -216,6 +219,203 @@ enum ManufacturingExporter {
         .end
         """
         return s
+    }
+
+    // MARK: - Centroid pick-and-place (.cpl.csv)
+
+    /// JLCPCB/centroid CPL: Designator, Mid X, Mid Y, Rotation, Layer.
+    /// Coordinates converted to bottom-left origin, mm (y flipped).
+    static func cplCSV(_ p: HardwareProject) -> String {
+        var s = "Designator,Mid X,Mid Y,Rotation,Layer\n"
+        for c in p.components {
+            let layer = c.zMm >= 0 ? "top" : "bottom"
+            // Board coords are top-down; CPL expects bottom-left origin.
+            let y = p.pcbHeightMm - c.yMm
+            let rot = Int(c.rotationDeg.truncatingRemainder(dividingBy: 360))
+            s += "\(c.reference),\(fmt(c.xMm)),\(fmt(y)),\(rot),\(layer)\n"
+        }
+        return s
+    }
+
+    // MARK: - JLCPCB BOM (.jlcpcb-bom.csv)
+
+    /// JLCPCB basic BOM layout. LCSC column is intentionally blank — part
+    /// numbers must be matched to LCSC stock in JLCPCB's cart or their
+    /// plugin before ordering.
+    static func jlcpcbBOM(_ p: HardwareProject) -> String {
+        var s = "Designator,Comment,Footprint,LCSC Part #,Quantity\n"
+        // Aggregate identical MPN+name+footprint placements like bomCSV does
+        // not — JLCPCB wants one row per designator group.
+        for c in p.components {
+            func q(_ v: String) -> String {
+                v.contains(",") || v.contains("\"")
+                    ? "\"\(v.replacingOccurrences(of: "\"", with: "\"\""))\"" : v
+            }
+            s += "\(q(c.reference)),\(q(c.name)),\(q(c.partNumber)),," +
+                 "\(c.widthMm)x\(c.heightMm)mm,\(c.quantity)\n"
+        }
+        return s
+    }
+
+    // MARK: - Specctra DSN (.dsn)
+
+    /// Specctra Design File for KiCad/freerouting interop. Pin positions are
+    /// approximated on component edges (the model stores connectivity, not
+    /// pad geometry) — sufficient for autorouting studies, not fabrication.
+    static func specctraDSN(_ p: HardwareProject) -> String {
+        let um: (Double) -> Int = { Int(($0 * 1000).rounded()) }
+        func q(_ v: String) -> String {
+            let safe = v.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" || $0 == "." }
+            return safe ? v : "\"\(v.replacingOccurrences(of: "\"", with: "\\\""))\""
+        }
+        // Pin names actually used by nets per component ref.
+        var pinsByRef: [String: [String]] = [:]
+        for net in p.nets {
+            if let f = net.fromPin, let r = net.nodes.first {
+                pinsByRef[r, default: []].append(f)
+            }
+            if let t = net.toPin, net.nodes.count > 1 {
+                pinsByRef[net.nodes[1], default: []].append(t)
+            }
+        }
+        // Components sharing footprint size share one library image.
+        var imageBySize: [String: String] = [:]
+        var padstackBySize: [String: String] = [:]
+
+        var s = """
+        (pcb \(q(p.name))
+        \t(parser (string_quote ") (space_in_quoted_tokens on) (host_cad "siliconstudio"))
+        \t(resolution um 1)
+        \t(unit um)
+
+        """
+        // Structure: signal layers, boundary, via, rules.
+        s += "\t(structure\n"
+        s += "\t\t(layer F.Cu (type signal) (property (index 0)))\n"
+        if p.layerCount >= 4 {
+            s += "\t\t(layer In1.Cu (type signal) (property (index 1)))\n"
+            s += "\t\t(layer In2.Cu (type signal) (property (index 2)))\n"
+        }
+        if p.layerCount >= 6 {
+            s += "\t\t(layer In3.Cu (type signal) (property (index 3)))\n"
+            s += "\t\t(layer In4.Cu (type signal) (property (index 4)))\n"
+        }
+        s += "\t\t(layer B.Cu (type signal) (property (index 31)))\n"
+        let w = um(p.pcbWidthMm), h = um(p.pcbHeightMm)
+        s += """
+        \t\t(boundary (path pcb 0 0 \(w) 0 \(w) \(h) 0 \(h) 0 0))
+        \t\t(via via_700_400)
+        \t\t(rule (width 250) (clearance 200))
+        \t\t(control (via_at_smd off))
+        \t)
+
+        """
+        // Placement: group by unique image.
+        var placed: [String: [BOMItem]] = [:]
+        for c in p.components {
+            let key = "\(Int(c.widthMm * 100))x\(Int(c.heightMm * 100))"
+            placed[key, default: []].append(c)
+        }
+        s += "\t(placement\n"
+        for (key, comps) in placed.sorted(by: { $0.key < $1.key }) {
+            let img = "IMG_\(key.replacingOccurrences(of: "x", with: "_"))"
+            imageBySize[key] = img
+            s += "\t\t(component \(img)\n"
+            for c in comps {
+                // DSN origin is bottom-left, y up; ours is top-down.
+                let dx = um(c.xMm)
+                let dy = um(p.pcbHeightMm - c.yMm)
+                let side = c.zMm >= 0 ? "front" : "back"
+                let rot = Int(c.rotationDeg.truncatingRemainder(dividingBy: 360))
+                s += "\t\t\t(place \(q(c.reference)) \(dx) \(dy) \(side) \(rot) (PN \(q(c.partNumber)))\n"
+            }
+            s += "\t\t)\n"
+        }
+        s += "\t)\n"
+        // Library: one image per footprint size, pins on left/right edges.
+        s += "\t(library\n"
+        for (key, comps) in placed.sorted(by: { $0.key < $1.key }) {
+            guard let c0 = comps.first else { continue }
+            let img = imageBySize[key]!
+            let ps = "PS_\(key.replacingOccurrences(of: "x", with: "_"))"
+            padstackBySize[key] = ps
+            let hw = um(c0.widthMm) / 2, hh = um(c0.heightMm) / 2
+            s += "\t\t(image \(img)\n"
+            s += "\t\t\t(outline (path signal 0 \(-hw) \(-hh) \(hw) \(-hh) \(hw) \(hh) \(-hw) \(hh) \(-hw) \(-hh)))\n"
+            // Collect every pin name used on ANY component of this size.
+            var names = Set<String>()
+            for c in comps {
+                for n in pinsByRef[c.reference] ?? [] where !n.isEmpty {
+                    names.insert(n)
+                }
+            }
+            if names.isEmpty { names = ["1", "2"] }
+            let sorted = names.sorted()
+            // Spread pins on the two long edges; y centered on placement.
+            let leftCount = (sorted.count + 1) / 2
+            let rightCount = sorted.count / 2
+            for (i, name) in sorted.enumerated() {
+                let left = i < leftCount
+                let idx = left ? i : i - leftCount
+                let count = left ? leftCount : rightCount
+                let span = max(1, count - 1)
+                let fy = count <= 1 ? 0 : -hh + (2 * hh * idx) / span
+                let fx = left ? -hw + 120 : hw - 120   // 120µm pad inset
+                s += "\t\t\t(pin \(ps) \(q(name)) \(fx) \(fy))\n"
+            }
+            s += "\t\t)\n"
+        }
+        for (key, ps) in padstackBySize.sorted(by: { $0.key < $1.key }) {
+            guard let c0 = placed[key]?.first else { continue }
+            let hw = um(c0.widthMm) / 2, hh = um(c0.heightMm) / 2
+            s += """
+            \t\t(padstack \(ps)
+            \t\t\t(shape (rect F.Cu \(-hw) \(-hh) \(hw) \(hh)))
+            \t\t\t(attach off))
+
+            """
+        }
+        s += """
+        \t\t(padstack via_700_400
+        \t\t\t(shape (circle F.Cu 700))
+        \t\t\t(shape (circle B.Cu 700))
+        \t\t\t(attach off))
+        \t)
+
+        """
+        // Network: pin refs are "REF-PINNAME" (quoted — '-' requires it).
+        var classMembers: [String: [String]] = ["Default": [], "Power": []]
+        s += "\t(network\n"
+        for net in p.nets {
+            var pins: [String] = []
+            if let f = net.fromPin, let r = net.nodes.first {
+                pins.append("\"\(r)-\(f)\"")
+            }
+            if let t = net.toPin, net.nodes.count > 1 {
+                pins.append("\"\(net.nodes[1])-\(t)\"")
+            }
+            let cls = net.isPowerRail ? "Power" : "Default"
+            classMembers[cls]?.append(net.name)
+            if pins.isEmpty {
+                s += "\t\t(net \(q(net.name)))\n"
+            } else {
+                s += "\t\t(net \(q(net.name)) (pins \(pins.joined(separator: " "))))\n"
+            }
+        }
+        let via = "via_700_400"
+        for (cls, members) in classMembers.sorted(by: { $0.key < $1.key }) {
+            guard !members.isEmpty else { continue }
+            let width = cls == "Power" ? 500 : 250
+            let clear = cls == "Power" ? 250 : 200
+            s += """
+            \t\t(class \(cls) \(members.map(q).joined(separator: " "))
+            \t\t\t(circuit (use_via "\(via)"))
+            \t\t\t(rule (width \(width)) (clearance \(clear))))
+
+            """
+        }
+        s += "\t)\n\t(wiring)\n)\n"
+        return "* \(stamp)\n" + s
     }
 
     /// CSV bill of materials — Ref, name, real MPN, manufacturer, footprint.

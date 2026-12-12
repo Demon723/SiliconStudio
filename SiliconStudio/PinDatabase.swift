@@ -194,6 +194,52 @@ enum PinDatabase {
             ("SDA", .signal), ("SCL", .signal),
             ("CSB", .signal), ("SDO", .signal),
         ])),
+        // --- More sensor families (must precede generic "imu"/"sensor") ---
+        (["dht22", "am2302", "dht11", "dht21"], out([
+            ("VCC", .power), ("DATA", .signal), ("GND", .ground),
+        ])),
+        (["ds18b20", "ds18s20", "onewire"], out([
+            ("VCC", .power), ("DATA", .signal), ("GND", .ground),
+        ])),
+        (["hc-sr04", "hcsr04", "ultrasonic"], out([
+            ("VCC", .power), ("TRIG", .signal), ("ECHO", .signal), ("GND", .ground),
+        ])),
+        (["rcwl-0516", "rcwl0516", "microwave radar"], out([
+            ("VCC", .power), ("Trig", .signal), ("Echo", .signal), ("GND", .ground),
+        ])),
+        (["neo-6m", "neo6m", "ublox", "gnss", "gps module"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("TX", .signal), ("RX", .signal), ("PPK", .signal),
+        ])),
+        (["mpu9250", "bno055", "bno085", "lsm6dsv"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal), ("INT", .signal),
+        ])),
+        (["max30102", "max30100", "heart rate"], out([
+            ("VIN", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal), ("INT", .signal),
+        ])),
+        (["apds-9960", "apds9960", "gesture", "proximity sensor"], out([
+            ("VIN", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal), ("INT", .signal),
+        ])),
+        (["mcp73831", "mcp73832"], out([
+            ("VIN", .power), ("STAT", .signal), ("GND", .ground),
+            ("BAT", .power), ("PROG", .signal),
+        ])),
+        (["ip5306", "power bank", "powerbank soc"], out([
+            ("BAT", .power), ("VOUT", .power), ("5V", .power),
+            ("KEY1", .signal), ("KEY2", .signal), ("GND", .ground),
+        ])),
+        (["pca9685", "servo driver"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal), ("OE", .signal),
+        ])),
+        (["w5500", "ethernet", "enc28j60"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("MOSI", .signal), ("MISO", .signal), ("SCK", .signal),
+            ("SCS", .signal), ("INT", .signal), ("RST", .signal),
+        ])),
         (["mpu-6050", "mpu6050", "imu"], out([
             ("VDD", .power), ("GND", .ground),
             ("SDA", .signal), ("SCL", .signal),

@@ -914,6 +914,93 @@ do {
           "postProcess auto-repairs pin errors")
 }
 
+// ---------- Manufacturing exporters: CPL, JLCPCB BOM, DSN ----------
+section("Fab exports (CPL, JLCPCB BOM, DSN)")
+do {
+    let p = baseProject()
+    let cpl = ManufacturingExporter.cplCSV(p)
+    check(cpl.hasPrefix("Designator,Mid X,Mid Y,Rotation,Layer"), "CPL header")
+    check(cpl.contains("J1,") && cpl.contains(",top"), "CPL has top-layer row")
+    // y flipped: J1 yMm=77.6 on 80mm board → CPL y = 2.4
+    check(cpl.contains("30.0000,2.4000") || cpl.contains("30.0000,2.400"),
+          "CPL y flipped to bottom-left origin")
+
+    let bom = ManufacturingExporter.jlcpcbBOM(p)
+    check(bom.hasPrefix("Designator,Comment,Footprint,LCSC Part #"), "JLCPCB BOM header")
+    check(bom.contains("J1") && bom.contains("ESP32-S3"), "JLCPCB BOM rows")
+
+    let dsn = ManufacturingExporter.specctraDSN(p)
+    check(dsn.contains("(pcb "), "DSN pcb scope")
+    check(dsn.contains("(layer F.Cu") && dsn.contains("(layer B.Cu"), "DSN layers")
+    check(dsn.contains("(boundary (path pcb"), "DSN boundary")
+    check(dsn.contains("(place J1 ") && dsn.contains("(place U1 "), "DSN placements")
+    check(dsn.contains("(image "), "DSN library images")
+    check(dsn.contains("(net \"CC1\"") || dsn.contains("(net CC1"), "DSN net present")
+    check(dsn.contains("(class Default") && dsn.contains("(class Power"), "DSN classes")
+    check(dsn.contains("(wiring)"), "DSN wiring scope")
+    // Pin refs must be quoted (names contain '-'). baseProject nets are
+    // unpinned, so pin a copy first.
+    var pinned = p
+    pinned.nets[0].fromPin = "VBUS"
+    pinned.nets[0].toPin = "VCC"
+    let dsnPinned = ManufacturingExporter.specctraDSN(pinned)
+    check(dsnPinned.contains("\"J1-VBUS\"") && dsnPinned.contains("\"U2-VCC\""),
+          "DSN pin refs quoted")
+    // And the pin must appear in that component's library image.
+    check(dsnPinned.contains("(pin PS_") , "DSN image pins emitted")
+}
+
+// ---------- FreeroutingBridge SES parsing ----------
+section("FreeroutingBridge SES import")
+do {
+    let ses = """
+    (session "test" (base_design "board.dsn")
+      (wiring
+        (wire (path F.Cu 1000 2000 3000 4000 5000 6000) (net "VBUS") (type route))
+        (wire (path B.Cu 1000 9000 3000 9000) (net "3V3") (type route))
+        (wire (path F.Cu 0 0) (net "UNUSED") (type route))
+      )
+    )
+    """
+    let blocks = FreeroutingBridge.wireBlocks(in: ses)
+    check(blocks.count == 3, "wireBlocks finds 3 wires (got \(blocks.count))")
+    let coords = FreeroutingBridge.pathCoords(in: blocks[0])
+    check(coords?.count == 6, "pathCoords parses 3 points")
+    check(FreeroutingBridge.netName(in: blocks[0]) == "VBUS", "netName quoted")
+    check(FreeroutingBridge.netName(in: blocks[1]) == "3V3", "netName second")
+
+    // importSES: coords µm y-up → mm y-down, net indices resolved.
+    let p = baseProject()
+    let imp = FreeroutingBridge.importSES(ses, into: p)
+    let traces = imp.traces, widths = imp.widths, idx = imp.netIdx
+    // VBUS + GND match nets; UNUSED has no matching net → skipped.
+    check(traces.count == 2, "importSES imports 2 matching wires (got \(traces.count))")
+    check(idx.allSatisfy { $0 >= 0 && $0 < p.nets.count },
+          "trace/net indices valid")
+    check(!widths.isEmpty, "widths populated")
+    check(imp.bestWire["VBUS"]?.count == 6, "bestWire keeps longest path per net")
+    // First wire: (1000,2000)µm → (1.0, H-2.0)mm on an 80mm board.
+    check(abs(traces[0][0] - 1.0) < 0.001 && abs(traces[0][1] - 78.0) < 0.001,
+          "µm→mm + y-flip correct (got \(traces[0][0]),\(traces[0][1]))")
+}
+
+// ---------- PinDatabase expansion ----------
+section("PinDatabase expansion")
+do {
+    check(PinDatabase.pinout(forName: "DHT22 Temperature Sensor")?
+        .pin(named: "DATA") != nil, "DHT22 DATA pin (1-wire, not I2C)")
+    check(PinDatabase.pinout(forName: "HC-SR04 Ultrasonic")?
+        .pin(named: "TRIG") != nil, "HC-SR04 TRIG pin")
+    check(PinDatabase.pinout(forName: "Neo-6M GPS Module")?
+        .pin(named: "TX") != nil, "Neo-6M TX pin")
+    check(PinDatabase.pinout(forName: "MCP73831 Charger")?
+        .pin(named: "STAT") != nil, "MCP73831 STAT pin")
+    check(PinDatabase.pinout(forName: "W5500 Ethernet")?
+        .pin(named: "MOSI") != nil, "W5500 MOSI pin")
+    check(PinDatabase.pinout(forName: "MPU9250 IMU")?
+        .pin(named: "SDA") != nil, "MPU9250 beats generic 'imu' fallback")
+}
+
 // ---------- Summary ----------
 print("\n========================================")
 print("RESULT: \(pass) passed, \(fail) failed")

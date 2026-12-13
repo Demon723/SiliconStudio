@@ -10,7 +10,7 @@ Requires Xcode 15+ on Apple Silicon. Open `SiliconStudio.xcodeproj` and build th
 `SiliconStudio` target (⌘R). No package dependencies — everything is in-tree.
 
 ```sh
-make test   # compile + run the 299-check logic suite (no Xcode needed)
+make test   # compile + run the 317-check logic suite (no Xcode needed)
 xcodebuild -project SiliconStudio.xcodeproj -scheme SiliconStudio build
 ```
 

@@ -247,6 +247,29 @@ enum DesignRuleEngine {
                                message: "I2C bus has no pull-up resistors", ref: nil))
             }
         }
+
+        // Current budget (agni/better_erc style): when a rail is fed by a
+        // regulator/charger with a known datasheet rating, sum the typical
+        // draws of the other parts on that net and warn past ~80% of rating.
+        // Segment-split rails undercount — heuristic, warnings only.
+        for net in p.nets where net.isPowerRail && net.nodes.count >= 2 {
+            let members = net.nodes.compactMap { ref in
+                p.components.first { $0.reference == ref }
+            }
+            guard let rating = members.compactMap({
+                PartLimits.supplyRatingMA(for: $0.name)
+            }).max() else { continue }
+            let draw = members.filter {
+                PartLimits.supplyRatingMA(for: $0.name) == nil
+            }.compactMap { PartLimits.estimatedDrawMA(for: $0.name) }
+                .reduce(0, +)
+            if draw > Int(Double(rating) * 0.8) {
+                v.append(.init(severity: .warning, category: "PowerTree",
+                    message: "Rail \(net.name): ~\(draw)mA estimated load vs " +
+                             "\(rating)mA supply rating",
+                    ref: nil))
+            }
+        }
     }
 
     // MARK: - Layout heuristics (pcb-inspector / kicad-mcp-pro style)
@@ -395,5 +418,61 @@ enum DesignRuleEngine {
 
         if !fixes.isEmpty { project.id = UUID() }   // force viewport rebuild
         return (project, fixes)
+    }
+}
+
+// MARK: - Datasheet current limits
+//
+// Conservative typical ratings used by the rail-current budget check.
+// Values are datasheet-typical maxima, not guaranteed — warnings only.
+enum PartLimits {
+
+    /// Max continuous output/charge current (mA) for regulators and
+    /// chargers. nil = not a known supply part.
+    static func supplyRatingMA(for name: String) -> Int? {
+        let n = name.lowercased()
+        if n.contains("ams1117") { return 800 }
+        if n.contains("tp4056") || n.contains("tp4065") { return 1000 }
+        if n.contains("mcp73831") { return 500 }
+        if n.contains("ip5306") { return 2000 }
+        if n.contains("lm2596") || n.contains("xl4015") || n.contains("mp1584") ||
+           n.contains("mini-360") || n.contains("mini360") || n.contains("buck") { return 3000 }
+        if n.contains("ap2112") || n.contains("me6211") || n.contains("xc6206") ||
+           n.contains("ldo") || n.contains("regulator") { return 500 }
+        return nil
+    }
+
+    /// Conservative typical active draw (mA) for loads. nil = unknown
+    /// (passives, connectors, anything unrecognized is skipped).
+    static func estimatedDrawMA(for name: String) -> Int? {
+        let n = name.lowercased()
+        if n.contains("esp32-s3") || n.contains("esp32") { return 400 }
+        if n.contains("esp8266") { return 300 }
+        if n.contains("nrf52") || n.contains("nrf52840") { return 100 }
+        if n.contains("stm32") { return 100 }
+        if n.contains("sim800") || n.contains("sim7600") { return 1000 }
+        if n.contains("sg90") { return 500 }
+        if n.contains("drv8833") || n.contains("drv8835") { return 300 }
+        if n.contains("a4988") || n.contains("drv8825") || n.contains("tmc2209") { return 300 }
+        if n.contains("uln2003") { return 500 }
+        if n.contains("motor") || n.contains("servo") { return 800 }
+        if n.contains("w5500") || n.contains("enc28j60") { return 150 }
+        if n.contains("ov2640") || n.contains("camera") { return 100 }
+        if n.contains("max98357") || n.contains("pam8403") || n.contains("audio amp") { return 200 }
+        if n.contains("speaker") { return 100 }
+        if n.contains("sx1262") || n.contains("rfm95") || n.contains("nrf24") { return 120 }
+        if n.contains("gps") { return 45 }
+        if n.contains("sd card") || n.contains("microsd") { return 100 }
+        if n.contains("ssd1306") || n.contains("oled") { return 25 }
+        if n.contains("tft") || n.contains("ili9341") { return 100 }
+        if n.contains("hc-05") || n.contains("hc-06") { return 50 }
+        if n.contains("bme280") || n.contains("sensor") || n.contains("imu") ||
+           n.contains("dht") || n.contains("hc-sr04") || n.contains("vl53") ||
+           n.contains("mpu") || n.contains("bno") { return 15 }
+        if n.contains("pca9685") { return 100 }
+        if n.contains("relay") { return 70 }
+        if n.contains("led") { return 20 }
+        if n.contains("mcp23017") || n.contains("pcf8574") { return 1 }
+        return nil
     }
 }

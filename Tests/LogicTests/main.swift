@@ -936,23 +936,37 @@ do {
     check(bom.hasPrefix("Designator,Comment,Footprint,LCSC Part #"), "JLCPCB BOM header")
     check(bom.contains("J1") && bom.contains("ESP32-S3"), "JLCPCB BOM rows")
 
+    let html = ManufacturingExporter.bomHTML(p, lcsc: ["J1": 294]
+    )
+    check(html.contains("<!DOCTYPE html>") && !html.contains("http"),
+          "HTML BOM is self-contained")
+    check(html.contains("function filt()") && html.contains("onclick"),
+          "HTML BOM has sortable/filter script")
+    check(html.contains("<td>J1</td>") && html.contains("294"),
+          "HTML BOM rows + LCSC")
+    var evil = p
+    evil.components[0].name = "Bad <script> & \"part\""
+    check(ManufacturingExporter.bomHTML(evil).contains("&lt;script&gt;"),
+          "HTML BOM escapes markup")
+
     let dsn = ManufacturingExporter.specctraDSN(p)
     check(dsn.contains("(pcb "), "DSN pcb scope")
     check(dsn.contains("(layer F.Cu") && dsn.contains("(layer B.Cu"), "DSN layers")
-    check(dsn.contains("(boundary (path pcb"), "DSN boundary")
+    check(dsn.contains("(boundary (rect pcb"), "DSN boundary")
     check(dsn.contains("(place J1 ") && dsn.contains("(place U1 "), "DSN placements")
     check(dsn.contains("(image "), "DSN library images")
     check(dsn.contains("(net \"CC1\"") || dsn.contains("(net CC1"), "DSN net present")
     check(dsn.contains("(class Default") && dsn.contains("(class Power"), "DSN classes")
     check(dsn.contains("(wiring)"), "DSN wiring scope")
-    // Pin refs must be quoted (names contain '-'). baseProject nets are
-    // unpinned, so pin a copy first.
+    // Pin refs are bare REF-PIN tokens (freerouting drops quoted refs).
+    // baseProject nets are unpinned, so pin a copy first.
     var pinned = p
     pinned.nets[0].fromPin = "VBUS"
     pinned.nets[0].toPin = "VCC"
     let dsnPinned = ManufacturingExporter.specctraDSN(pinned)
-    check(dsnPinned.contains("\"J1-VBUS\"") && dsnPinned.contains("\"U2-VCC\""),
-          "DSN pin refs quoted")
+    check(dsnPinned.contains("J1-VBUS") && dsnPinned.contains("U2-VCC") &&
+          !dsnPinned.contains("\"J1-VBUS\""),
+          "DSN pin refs unquoted")
     // And the pin must appear in that component's library image.
     check(dsnPinned.contains("(pin PS_") , "DSN image pins emitted")
 }
@@ -960,31 +974,40 @@ do {
 // ---------- FreeroutingBridge SES parsing ----------
 section("FreeroutingBridge SES import")
 do {
+    // Real freerouting v2 SES shape: (net NAME (wire (path LAYER WIDTH x y …)))
+    // nested under (network_out …); path carries a width token in µm.
     let ses = """
     (session "test" (base_design "board.dsn")
-      (wiring
-        (wire (path F.Cu 1000 2000 3000 4000 5000 6000) (net "VBUS") (type route))
-        (wire (path B.Cu 1000 9000 3000 9000) (net "3V3") (type route))
-        (wire (path F.Cu 0 0) (net "UNUSED") (type route))
+      (network_out
+        (net "VBUS"
+          (wire (path F.Cu 500 1000 2000 3000 4000 5000 6000))
+          (wire (path F.Cu 500 0 0 100 100)))
+        (net 3V3
+          (wire (path B.Cu 500 1000 9000 3000 9000)))
+        (net "UNUSED"
+          (wire (path F.Cu 500 0 0 10 10)))
       )
     )
     """
-    let blocks = FreeroutingBridge.wireBlocks(in: ses)
-    check(blocks.count == 3, "wireBlocks finds 3 wires (got \(blocks.count))")
-    let coords = FreeroutingBridge.pathCoords(in: blocks[0])
-    check(coords?.count == 6, "pathCoords parses 3 points")
-    check(FreeroutingBridge.netName(in: blocks[0]) == "VBUS", "netName quoted")
-    check(FreeroutingBridge.netName(in: blocks[1]) == "3V3", "netName second")
+    let nets = FreeroutingBridge.netBlocks(in: ses)
+    check(nets.count == 3, "netBlocks finds 3 nets (got \(nets.count))")
+    check(FreeroutingBridge.netName(in: nets[0]) == "VBUS", "netName quoted")
+    check(FreeroutingBridge.netName(in: nets[1]) == "3V3", "netName bare")
+    let wires = FreeroutingBridge.wireBlocks(in: nets[0])
+    check(wires.count == 2, "wireBlocks inside net (got \(wires.count))")
+    let coords = FreeroutingBridge.pathCoords(in: wires[0])
+    check(coords?.count == 6, "pathCoords parses 3 points (got \(coords?.count ?? -1))")
 
     // importSES: coords µm y-up → mm y-down, net indices resolved.
     let p = baseProject()
     let imp = FreeroutingBridge.importSES(ses, into: p)
     let traces = imp.traces, widths = imp.widths, idx = imp.netIdx
-    // VBUS + GND match nets; UNUSED has no matching net → skipped.
-    check(traces.count == 2, "importSES imports 2 matching wires (got \(traces.count))")
+    // VBUS (2 wires) + 3V3 match nets; UNUSED has no matching net → skipped.
+    check(traces.count == 3, "importSES imports 3 matching wires (got \(traces.count))")
     check(idx.allSatisfy { $0 >= 0 && $0 < p.nets.count },
           "trace/net indices valid")
     check(!widths.isEmpty, "widths populated")
+    // bestWire keeps the longest VBUS path (6 coords beats 4).
     check(imp.bestWire["VBUS"]?.count == 6, "bestWire keeps longest path per net")
     // First wire: (1000,2000)µm → (1.0, H-2.0)mm on an 80mm board.
     check(abs(traces[0][0] - 1.0) < 0.001 && abs(traces[0][1] - 78.0) < 0.001,
@@ -1081,6 +1104,37 @@ do {
     check(!DesignRuleEngine.check(baseProject()).contains {
         $0.category == "PowerTree" && $0.message.contains("ESD")
     }, "ESD part silences warning")
+}
+
+// ---------- Rail current budget (PartLimits) ----------
+section("Rail current budget")
+do {
+    func railProject(_ extra: [BOMItem], _ extraNodes: [String]) -> HardwareProject {
+        var p = baseProject()
+        p.components.append(contentsOf: extra)
+        if let i = p.nets.firstIndex(where: { $0.name == "3V3" }) {
+            p.nets[i].nodes.append(contentsOf: extraNodes)
+        }
+        return p
+    }
+    // AMS1117 (800mA) feeding ESP32-S3 (400) + DRV8833 (300) + DC motor (800)
+    // → ~1500mA vs 640mA threshold → warn.
+    let overloaded = railProject(
+        [bom("U9", "AMS1117-3.3 LDO", .ic, 40, 40, 3, 3),
+         bom("U10", "DRV8833 Motor Driver", .ic, 42, 42, 4, 4),
+         bom("M1", "DC Motor 6V", .ic, 44, 44, 10, 10)],
+        ["U9", "U10", "M1"])
+    check(DesignRuleEngine.check(overloaded).contains {
+        $0.category == "PowerTree" && $0.message.contains("estimated load")
+    }, "overloaded rail flagged")
+    // Light load: ESP32-S3 (400mA) alone vs TP4056's 1000mA rating → fine.
+    let light = baseProject()
+    check(!DesignRuleEngine.check(light).contains {
+        $0.category == "PowerTree" && $0.message.contains("estimated load")
+    }, "light rail within budget")
+    check(PartLimits.supplyRatingMA(for: "AMS1117-3.3 LDO") == 800, "AMS1117 rating")
+    check(PartLimits.estimatedDrawMA(for: "ESP32-S3-WROOM-1") == 400, "ESP32-S3 draw")
+    check(PartLimits.estimatedDrawMA(for: "100nF capacitor") == nil, "passive skipped")
 }
 
 // ---------- New feature domains (ethernet/motor/sd) ----------

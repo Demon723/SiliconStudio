@@ -1,10 +1,10 @@
 # SiliconStudio — Program Specification
 
-**Version:** 2.0 (verified against source)
+**Version:** 2.1 (verified against source)
 **Platform:** macOS (native SwiftUI + SceneKit + WebKit)
 **AI co-pilot:** silli — Universal Principal Scientist, Hardware Compiler,
 Multi-Agent Systems Architect
-**Build/test:** `make build` · `make test` (122 assertions) · `make run`
+**Build/test:** `make build` · `make test` (299 assertions) · `make run`
 
 ---
 
@@ -18,6 +18,16 @@ exports — driven by an LLM architect plus deterministic engineering
 engines. The co-pilot **silli** answers engineering questions, runs
 analyses, edits the design via explicit chat commands, remembers user
 preferences, and auto-reviews each generation.
+
+**v2.1 additions:** electrical pin repair/validation (`ElectricalRepair`,
+`ElectricalValidator`, `PinDatabase` ~65 families), requested-feature
+conformance + auto-augmentation (`FeatureAugmenter`, 14 domains), live
+parts intelligence (`JLCPartsClient` → LCSC/stock/price), optional ngspice
+simulation (`NgspiceRunner`), optional freerouting autorouter incl. native
+CLI (`FreeroutingBridge`), optional kicad-cli fab DRC (`KiCadDrcRunner`),
+layout heuristics + rail-current budgets (`PartLimits`), interactive HTML
+BOM export, and a Specctra DSN interop path verified against freerouting
+2.6.0 end-to-end.
 
 **Mutation boundary:** only explicit deterministic commands (or the
 generation pipeline itself) modify the project. Free-form chat text is
@@ -491,17 +501,25 @@ no explicit lock (see §8).
 | `ContentView.swift` | Root layout, chat parser + all commands, chrome, auto-review, autosave, mutate/undo/quick-action helpers |
 | `AIHardwareOrchestrator.swift` | Spec synthesis, prompts (architect/chat/auto-review), part resolution, `postProcess` exactness chain (snapAndClamp/clampPartsToBoard/resolvePartNumbers/assignImpedanceWidths), `runSimulation`, autosave/restore, `backendLabel` |
 | `Models.swift` | HardwareProject/BOMItem/Net/Enclosure/Spice/AIHardwareSpec + schemaVersion |
-| `DesignVerification.swift` | Unified 5-domain verification report (DRC/SI/MECH/EXACT + scorer) |
+| `DesignVerification.swift` | Unified verification report (DRC/SI/MECH/EXACT/ELEC + scorer) |
+| `PinDatabase.swift` | Datasheet pinouts for ~65 component families |
+| `ElectricalValidator.swift` | Pin existence/class/conflict + rail-voltage checks |
+| `ElectricalRepair.swift` | Deterministic pin repair to fixpoint |
+| `FeatureAugmenter.swift` | Auto-adds missing prompt features (14 domains) |
+| `JLCPartsClient.swift` | jlcsearch API: LCSC #s, stock, prices, cost estimate |
+| `NgspiceRunner.swift` | Optional ngspice transient backend |
+| `KiCadDrcRunner.swift` | Optional kicad-cli fab-grade DRC on exports |
+| `FreeroutingBridge.swift` | Specctra DSN→SES autorouting (jar or native CLI) |
 | `RealPartsCatalog.swift` | ~330 MPNs (3 tables), longest-key-wins + compact match, `passiveMPN`, `search`, `CustomPart`/`CustomPartsStore` |
 | `ComponentLibrary.swift` | Datasheet-accurate footprints/specs |
 | `SilliBrain.swift` | SilliMemory + DesignScorer |
-| `DesignRuleEngine.swift` | DRC check + autoFix (rotation-aware, trace-width clamps) |
+| `DesignRuleEngine.swift` | DRC check + autoFix + powerTree/interface checks + layout heuristics + PartLimits current budgets |
 | `SignalIntegrity.swift` | Analytic SI estimator + ImpedanceSolver + net-name classifiers |
 | `MechanicalAnalysis.swift` | Drop test + housing features |
 | `ComponentAdvisor.swift` | Second-source risk table |
 | `HardwareDiff.swift` | Version diffing (added/removed/moved/rotated/nets) |
 | `DesignTimeline.swift` | Branching timeline (in-memory) |
-| `ManufacturingExporter.swift` | KiCad (with rotation)/Gerber/BOM-CSV/SPICE-netlist/STL export |
+| `ManufacturingExporter.swift` | KiCad/Gerber/BOM/CPL/JLCPCB-BOM/HTML-BOM/SPICE/DSN/STL export (9 files) |
 | `FirmwareGenerator.swift` | Arduino .ino / ESP-IDF .c scaffold |
 | `WebSearch.swift` | DuckDuckGo Lite search |
 | `WebShareExporter.swift` | Self-contained HTML BOM/3D viewer |
@@ -514,6 +532,6 @@ no explicit lock (see §8).
 | `Views/DesignViews.swift` | Schematic/BOM/DRC/timeline/SI panels + Design tab + Library/DropReport sheets + PCBTopView |
 | `Views/GenerationEffectWebView.swift` | WebGL generation shader + frosted frame |
 | `Core/SimulationEngine.cpp/.hpp` | C++ router, transient sim, ngspice hook |
-| `Tests/LogicTests/main.swift` | Headless logic-test harness (122 assertions) |
+| `Tests/LogicTests/main.swift` | Headless logic-test harness (299 assertions) |
 | `Makefile` | build / test / run / clean |
 | `SiliconStudioApp.swift` | App entry, glass window, debug flags |

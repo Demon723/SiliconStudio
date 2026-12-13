@@ -1454,9 +1454,11 @@ struct ContentView: View {
                 chatMessages.append(ChatMessage(role: "assistant", text: "Generate a device first."))
                 return
             }
-            if FreeroutingBridge.locateJar() == nil {
-                reply = "freerouting jar not found. Download it from github.com/freerouting/freerouting/releases, " +
-                        "drop it at ~/freerouting.jar (or set FREEROUTING_JAR), then try again. " +
+            if FreeroutingBridge.locateTool() == nil {
+                reply = "freerouting not found. Install the native CLI " +
+                        "(github.com/freerouting/freerouting/releases → freerouting-cli-*-macos-arm64.tar.gz, " +
+                        "extract to ~/freerouting/) or drop the jar at ~/freerouting.jar " +
+                        "(or set FREEROUTING_CLI / FREEROUTING_JAR), then try again. " +
                         "The built-in router already ran — export the .dsn for manual routing."
             } else {
                 reply = "Routing with freerouting — this can take a minute on larger boards…"

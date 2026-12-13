@@ -42,11 +42,12 @@ Every generation passes through `AIHardwareOrchestrator.postProcess`:
 | kicad-cli | `KICAD_CLI`, `/Applications/KiCad.app` | fab-grade DRC on exported boards |
 | jlcsearch API | network | live LCSC numbers, stock, prices, BOM cost |
 
-## Exports (9 files per board)
+## Exports (11 files per board)
 
 `.kicad_pcb`, `.gtl` Gerber, `.cir` SPICE, `.bom.csv`, `.cpl.csv` pick-and-place,
 `.jlcpcb-bom.csv` (LCSC column filled when resolvable), `.bom.html` interactive
-BOM (sortable/filterable, priced), `.dsn` Specctra, `enclosure.stl`.
+BOM (sortable/filterable, priced), `.dsn` Specctra, `.preflight.txt` consistency
+report, `.quote.txt` JLCPCB cost estimate, `enclosure.stl`.
 
 ## Chat commands
 

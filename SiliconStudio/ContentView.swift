@@ -2637,6 +2637,7 @@ struct ContentView: View {
         Task {
             let lcsc = await JLCPartsClient.resolveLCSC(project)
             let result = ManufacturingExporter.exportAll(project: project, to: url, lcsc: lcsc)
+            let quoteNote = ManufacturingExporter.fabQuote(project, lcsc: lcsc).summary
             // Fab-grade sign-off: if KiCad's kicad-cli is installed, run a
             // real DRC on the exported board and append the verdict.
             var drcNote = ""
@@ -2651,7 +2652,7 @@ struct ContentView: View {
             }
             await MainActor.run {
                 if result.errors.isEmpty {
-                    exportStatus = "Wrote \(result.written.count) files to \(url.lastPathComponent)\(drcNote)"
+                    exportStatus = "Wrote \(result.written.count) files to \(url.lastPathComponent)\(drcNote) — \(quoteNote)"
                 } else {
                     exportStatus = "Errors: \(result.errors.joined(separator: ", "))\(drcNote)"
                 }

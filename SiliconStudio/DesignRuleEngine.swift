@@ -11,6 +11,21 @@ struct DRCViolation: Identifiable {
     var ref: String?          // component reference or net name to highlight
 }
 
+/// JLCPCB standard-tier fabrication limits (1 oz copper, 2/4/6 layers).
+/// Sources: jlcpcb.com/capabilities, Cimos/kicad-druid .kicad_dru rules,
+/// ayberkozgur/jlcpcb-design-rules-stackups. Conservative subset — advanced
+/// (3.5 mil) capabilities are not assumed.
+enum FabProfile {
+    static let name = "JLCPCB standard"
+    static let minTraceMm = 0.127     // 5 mil track width / spacing
+    static let minClearanceMm = 0.127
+    static let minDrillMm = 0.3       // smallest drilled hole
+    static let minViaDrillMm = 0.2     // via hole (4L+)
+    static let minViaDiameterMm = 0.45
+    static let minBoardDimensionMm = 10.0
+    static let copperWeightOz = 1.0
+}
+
 /// Stateless checker that validates a HardwareProject against manufacturability
 /// and placement rules. Same constraint set the synthesizer is held to.
 enum DesignRuleEngine {
@@ -157,6 +172,12 @@ enum DesignRuleEngine {
         if p.enclosure.depthMm < p.pcbThicknessMm + 2 {
             v.append(.init(severity: .warning, category: "Fab",
                            message: "Enclosure depth \(p.enclosure.depthMm)mm too shallow for components",
+                           ref: nil))
+        }
+        // Fab-house capability check (JLCPCB standard tier).
+        if min(p.pcbWidthMm, p.pcbHeightMm) < FabProfile.minBoardDimensionMm {
+            v.append(.init(severity: .warning, category: "Fab",
+                           message: "Board \(Int(p.pcbWidthMm))×\(Int(p.pcbHeightMm))mm below \(Int(FabProfile.minBoardDimensionMm))mm min dimension (\(FabProfile.name))",
                            ref: nil))
         }
     }

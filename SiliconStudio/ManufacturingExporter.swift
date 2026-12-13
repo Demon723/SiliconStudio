@@ -11,8 +11,175 @@ enum ManufacturingExporter {
         var errors: [String] = []
     }
 
+    /// Rough JLCPCB order estimate (USD). Model constants from the public
+    /// pricing guide — promo tiers, per-m² rates, Economic PCBA fees.
+    /// Estimates only; jlcpcb.com/quote is the real price.
+    struct FabQuote {
+        var boards: Int
+        var pcbCost: Double          // bare boards, all qty
+        var assemblyCost: Double     // setup + joints + extended-part fees
+        var partsCost: Double?       // components × qty, nil if unpriced
+        var solderJoints: Int
+        var extendedParts: Int       // unique non-passive parts w/o LCSC match
+        var notes: [String] = []
+
+        var grandTotal: Double? {
+            guard let parts = partsCost else { return nil }
+            return pcbCost + assemblyCost + parts
+        }
+
+        var summary: String {
+            var s = "Quote (\(boards) boards, JLCPCB est.): "
+            s += "PCB $\(String(format: "%.2f", pcbCost)) · "
+            s += "assembly $\(String(format: "%.2f", assemblyCost))"
+            if let parts = partsCost {
+                s += " · parts $\(String(format: "%.2f", parts))"
+            } else {
+                s += " · parts unpriced"
+            }
+            if let t = grandTotal { s += " = ~$\(String(format: "%.2f", t))" }
+            return s
+        }
+    }
+
+    /// JLCPCB bare-board price model (USD). Promo tiers apply when board
+    /// fits and qty is within the promo cap; otherwise area × rate with a
+    /// per-layer-count minimum.
+    private static let pcbPromo: [(layers: Int, maxW: Double, maxH: Double,
+                                   qty: Int, price: Double)] = [
+        (2, 100, 100, 5, 2.0), (2, 100, 100, 10, 5.0), (4, 50, 50, 5, 2.0),
+    ]
+    private static let pcbPerM2 = [2: 25.0, 4: 70.6, 6: 120.0]
+    private static let pcbMinimum = [2: 2.0, 4: 7.5, 6: 25.0]
+    /// Economic PCBA: setup fee, per-joint fee, extended-part setup fee.
+    private static let assemblySetup = 8.0
+    private static let assemblyPerJoint = 0.0017
+    private static let extendedPartFee = 3.0
+
+    private static func layerBucket(_ n: Int) -> Int { n <= 2 ? 2 : (n <= 4 ? 4 : 6) }
+
+    /// Estimated solder joints: datasheet pin count where known, else a
+    /// per-kind default (passives 2, connectors 4, ICs/radios 8).
+    private static func estimatedPins(_ c: BOMItem) -> Int {
+        if let pinout = PinDatabase.pinout(forName: c.name), !pinout.pins.isEmpty {
+            return pinout.pins.count
+        }
+        switch c.kind {
+        case .passive, .battery: return 2
+        case .connector: return 4
+        default: return 8
+        }
+    }
+
+    /// Builds a rough JLCPCB quote: bare boards + Economic PCBA assembly +
+    /// component prices from JLCPartsClient.priceCache.
+    static func fabQuote(_ p: HardwareProject, boards qty: Int = 5,
+                         lcsc: [String: Int] = [:]) -> FabQuote {
+        let layers = layerBucket(p.layerCount)
+        let w = p.pcbWidthMm, h = p.pcbHeightMm
+        var pcb = 0.0
+        var usedPromo = false
+        for promo in pcbPromo where promo.layers == layers &&
+                qty <= promo.qty && w <= promo.maxW && h <= promo.maxH {
+            pcb = promo.price; usedPromo = true; break
+        }
+        if !usedPromo {
+            let areaCost = (w * h) / 1e6 * Double(qty) * (pcbPerM2[layers] ?? 25.0)
+            pcb = max(pcbMinimum[layers] ?? 2.0, areaCost)
+        }
+        let joints = p.components.reduce(0) { $0 + estimatedPins($1) }
+        // Extended parts: unique non-passive parts with no LCSC assignment.
+        var extended = Set<String>()
+        for c in p.components where c.kind != .passive && c.kind != .battery {
+            if lcsc[c.reference] == nil { extended.insert(c.name.lowercased()) }
+        }
+        let assembly = assemblySetup + assemblyPerJoint * Double(joints) * Double(qty)
+            + extendedPartFee * Double(extended.count)
+        let unitParts = JLCPartsClient.costEstimate(p)
+        var notes: [String] = []
+        if extended.isEmpty && lcsc.isEmpty {
+            notes.append("LCSC matching not run — extended-part fees may apply")
+        } else if !extended.isEmpty {
+            notes.append("\(extended.count) part type(s) lack LCSC match — extended-part fees included")
+        }
+        notes.append("Estimate only — verify at jlcpcb.com/quote")
+        return FabQuote(boards: qty, pcbCost: pcb, assemblyCost: assembly,
+                        partsCost: unitParts.map { $0 * Double(qty) },
+                        solderJoints: joints, extendedParts: extended.count,
+                        notes: notes)
+    }
+
+    /// Pre-flight consistency report (kicad-fab-tools style): catches the
+    /// mistakes that cost a re-spin — duplicate refs, parts off-board,
+    /// dangling nets, missing MPN/LCSC data, unresolved DRC errors.
+    static func preflight(_ p: HardwareProject,
+                          lcsc: [String: Int] = [:]) -> [String] {
+        var issues: [String] = []
+        let refs = p.components.map(\.reference)
+        let dupes = Dictionary(grouping: refs, by: { $0 }).filter { $0.value.count > 1 }
+        for (ref, _) in dupes { issues.append("Duplicate reference \(ref)") }
+        for c in p.components {
+            // Board coords are top-left origin: x∈[0,w], y∈[0,h].
+            if c.xMm - c.widthMm / 2 < -0.01 ||
+               c.xMm + c.widthMm / 2 > p.pcbWidthMm + 0.01 ||
+               c.yMm - c.heightMm / 2 < -0.01 ||
+               c.yMm + c.heightMm / 2 > p.pcbHeightMm + 0.01 {
+                issues.append("\(c.reference) extends beyond board outline")
+            }
+            let pn = c.partNumber.trimmingCharacters(in: .whitespaces)
+            if pn.isEmpty || pn.contains(" ") {
+                issues.append("\(c.reference) has no real MPN (\"\(c.partNumber)\")")
+            }
+            if lcsc[c.reference] == nil && !lcsc.isEmpty {
+                issues.append("\(c.reference) has no LCSC match — hand-solder or assign")
+            }
+        }
+        for net in p.nets where net.nodes.count < 2 {
+            issues.append("Net \(net.name) has fewer than 2 nodes (dangling)")
+        }
+        let drcErrors = DesignRuleEngine.check(p).filter { $0.severity == .error }.count
+        if drcErrors > 0 {
+            issues.append("\(drcErrors) DRC error(s) — resolve before fabrication")
+        }
+        return issues
+    }
+
+    /// Writes the pre-flight report text for .preflight.txt.
+    static func preflightText(_ issues: [String]) -> String {
+        issues.isEmpty
+            ? "Pre-flight: clean — no consistency issues found.\n"
+            : "Pre-flight issues (\(issues.count)):\n" +
+              issues.map { "  - \($0)" }.joined(separator: "\n") + "\n"
+    }
+
+    /// Writes the fab quote text for .quote.txt.
+    static func quoteText(_ q: FabQuote) -> String {
+        var s = """
+        SiliconStudio fabrication quote (estimate)
+        ==========================================
+        Boards: \(q.boards)
+        Solder joints (est.): \(q.solderJoints)
+        Extended parts (no LCSC match): \(q.extendedParts)
+
+        Bare PCB:        $\(String(format: "%.2f", q.pcbCost))
+        Assembly (ECON): $\(String(format: "%.2f", q.assemblyCost))
+        """
+        if let parts = q.partsCost {
+            s += "\nComponents:      $\(String(format: "%.2f", parts))"
+        } else {
+            s += "\nComponents:      (unpriced — run JLCPCB matching)"
+        }
+        if let t = q.grandTotal {
+            s += "\n\nESTIMATED TOTAL: ~$\(String(format: "%.2f", t))"
+        }
+        s += "\n\nNotes:\n" + q.notes.map { "  - \($0)" }.joined(separator: "\n") + "\n"
+        return s
+    }
+
+
     /// Writes .kicad_pcb, .gtl, .cir, .bom.csv, .cpl.csv, .jlcpcb-bom.csv,
-    /// .dsn and the enclosure .stl into `directory`.
+    /// .bom.html, .dsn, .preflight.txt, .quote.txt and the enclosure .stl
+    /// into `directory`.
     /// `lcsc` maps designator → LCSC part number (from JLCPartsClient).
     static func exportAll(project: HardwareProject, to directory: URL,
                           lcsc: [String: Int] = [:]) -> ExportResult {
@@ -27,6 +194,10 @@ enum ManufacturingExporter {
         write("\(base).jlcpcb-bom.csv", jlcpcbBOM(project, lcsc: lcsc), to: &result)
         write("\(base).bom.html", bomHTML(project, lcsc: lcsc), to: &result)
         write("\(base).dsn", specctraDSN(project), to: &result)
+        write("\(base).preflight.txt",
+              preflightText(preflight(project, lcsc: lcsc)), to: &result)
+        write("\(base).quote.txt",
+              quoteText(fabQuote(project, lcsc: lcsc)), to: &result)
 
         let stlURL = directory.appendingPathComponent("\(sanitized(project.name))-enclosure.stl")
         let rc = stlURL.path.withCString { path in

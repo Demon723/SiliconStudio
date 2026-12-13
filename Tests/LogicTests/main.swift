@@ -1011,6 +1011,69 @@ do {
     check(dsnPinned.contains("(pin PS_") , "DSN image pins emitted")
 }
 
+// ---------- Fab quote + pre-flight (JLCPCB model) ----------
+section("Fab quote + pre-flight")
+do {
+    let p = baseProject()
+    // Small 2-layer board, qty 5 → promo price $2.
+    var small = p
+    small.pcbWidthMm = 90; small.pcbHeightMm = 90; small.layerCount = 2
+    let q = ManufacturingExporter.fabQuote(small, boards: 5, lcsc: [:])
+    check(abs(q.pcbCost - 2.0) < 0.001, "2L promo quote $2 (got \(q.pcbCost))")
+    check(q.assemblyCost > 0 && q.solderJoints > 0,
+          "assembly + joints estimated (joints=\(q.solderJoints))")
+    check(q.partsCost == nil, "no prices cached → parts unpriced")
+    check(q.summary.contains("est."), "quote summary renders")
+    check(ManufacturingExporter.quoteText(q).contains("ESTIMATED TOTAL") == false,
+          "no total without parts pricing")
+
+    // Larger 4-layer board → area-rate path above the $7.5 minimum.
+    var big = p
+    big.pcbWidthMm = 200; big.pcbHeightMm = 200; big.layerCount = 4
+    let q2 = ManufacturingExporter.fabQuote(big, boards: 10)
+    check(q2.pcbCost > 7.5, "4L 200×200 qty10 above minimum (got \(q2.pcbCost))")
+
+    // Parts priced → grand total appears.
+    JLCPartsClient.priceCache["J1"] = 3.5
+    JLCPartsClient.priceCache["U1"] = 4.0
+    let q3 = ManufacturingExporter.fabQuote(small, boards: 5)
+    check(q3.partsCost != nil && q3.grandTotal != nil,
+          "priced parts → grand total")
+    JLCPartsClient.priceCache.removeAll()
+
+    // Pre-flight: clean base project reports only expected classes.
+    let issues = ManufacturingExporter.preflight(small)
+    check(!issues.contains { $0.contains("Duplicate reference") },
+          "no duplicate refs in base project")
+    check(!issues.contains { $0.contains("beyond board outline") },
+          "all parts inside outline")
+    check(ManufacturingExporter.preflightText([]).contains("clean"),
+          "empty preflight → clean text")
+    check(ManufacturingExporter.preflightText(["a","b"]).contains("- a"),
+          "preflight text lists issues")
+
+    // Broken project: dupe ref, off-board part, dangling net.
+    var bad = small
+    bad.components.append(bad.components[0])           // dup ref
+    bad.components[1].xMm = 500                        // off-board
+    bad.nets.append(ElectricalNet(name: "LONELY", nodes: ["J1"]))
+    let badIssues = ManufacturingExporter.preflight(bad)
+    check(badIssues.contains { $0.contains("Duplicate reference") },
+          "dupe ref flagged")
+    check(badIssues.contains { $0.contains("beyond board outline") },
+          "off-board part flagged")
+    check(badIssues.contains { $0.contains("fewer than 2 nodes") },
+          "dangling net flagged")
+    check(badIssues.contains { $0.contains("DRC error") },
+          "DRC errors surfaced in pre-flight")
+
+    // Missing MPN flagged.
+    var noMPN = small
+    noMPN.components[0].partNumber = "generic widget"
+    check(ManufacturingExporter.preflight(noMPN).contains {
+        $0.contains("no real MPN") }, "generic MPN flagged")
+}
+
 // ---------- FreeroutingBridge SES parsing ----------
 section("FreeroutingBridge SES import")
 do {

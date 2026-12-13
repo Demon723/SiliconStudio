@@ -26,6 +26,8 @@ func baseProject() -> HardwareProject {
             bom("U2", "TP4056 LiPo Charger", .ic, 15, 66, 5, 5),
             bom("BAT1", "LiPo 1000mAh 3.7V", .battery, 38, 55, 25, 17, 2.2),
             bom("C1", "100nF capacitor 0603", .passive, 24, 30, 1.6, 0.8),
+            bom("C2", "100nF capacitor 0603", .passive, 20, 65, 1.6, 0.8),
+            bom("ESD1", "USBLC6-2SC6 ESD Protection", .passive, 33, 74, 2.5, 1.2),
             bom("R1", "10k resistor 0603", .passive, 36, 30, 1.6, 0.8),
             bom("R3", "5.1k resistor 0603", .passive, 10, 70, 1.6, 0.8),
             bom("R4", "5.1k resistor 0603", .passive, 14, 70, 1.6, 0.8),
@@ -33,11 +35,11 @@ func baseProject() -> HardwareProject {
         nets: [
             ElectricalNet(name: "VBUS", nodes: ["J1", "U2"], routePoints: ["10,70","30,70","30,60"],
                           traceWidthMm: 0.6, isPowerRail: true),
-            ElectricalNet(name: "3V3", nodes: ["U2", "U1"], routePoints: ["20,60","20,40","30,35"],
+            ElectricalNet(name: "3V3", nodes: ["U2", "U1", "C2"], routePoints: ["20,60","20,40","30,35"],
                           traceWidthMm: 0.6, isPowerRail: true),
             ElectricalNet(name: "GPIO", nodes: ["U1", "R1"], routePoints: ["38,28","40,28"],
                           traceWidthMm: 0.25, isPowerRail: false),
-            ElectricalNet(name: "USB_D+", nodes: ["J1", "U1"], routePoints: ["30,74","30,40","26,30"],
+            ElectricalNet(name: "USB_D+", nodes: ["J1", "U1", "ESD1"], routePoints: ["30,74","30,40","26,30"],
                           traceWidthMm: 0.25, isPowerRail: false),
             // USB-C CC pulldowns — required for the port to enumerate.
             ElectricalNet(name: "CC1", nodes: ["J1", "R3"], routePoints: ["26,74","12,71"],
@@ -96,6 +98,7 @@ do {
 section("DesignScorer")
 do {
     let good = baseProject()
+    for v in DesignRuleEngine.check(good) { print("    DRC[\(v.severity)] \(v.category): \(v.message)") }
     let r1 = DesignScorer.evaluate(good)
     print("    score=\(r1.score) grade=\(r1.grade) lines=\(r1.lines)")
     check(r1.score >= 50 && r1.score <= 100, "score in range")
@@ -528,11 +531,15 @@ do {
     var edge = bom("W1", "Wide Regulator", .ic, 56, 40, 3, 20)
     edge.rotationDeg = 90
     drcP.components.append(edge)
+    // Decoupling cap near W1 so the Layout proximity heuristic stays quiet
+    // and the test isolates the rotation violation.
+    drcP.components.append(bom("C9", "100nF capacitor 0402", .passive, 52, 36, 1, 0.5))
     let vRot = DesignRuleEngine.check(drcP)
     check(vRot.contains { $0.ref == "W1" && $0.message.contains("keepout") },
           "rotated wide part flagged near edge")
     var edge0 = edge; edge0.rotationDeg = 0
     var drcP0 = baseProject(); drcP0.components.append(edge0)
+    drcP0.components.append(bom("C9", "100nF capacitor 0402", .passive, 52, 36, 1, 0.5))
     let vUnrot = DesignRuleEngine.check(drcP0)
     check(!vUnrot.contains { $0.ref == "W1" },
           "same part unrotated produces no violations")
@@ -1064,14 +1071,14 @@ do {
     check(ElectricalValidator.voltageHint("VBAT_3V7") == 3.7, "3V7→3.7")
     check(ElectricalValidator.voltageHint("GND") == nil, "GND→nil")
     // USB without ESD → PowerTree warning; with ESD part → none.
-    let usbWarn = DesignRuleEngine.check(baseProject()).contains {
+    // (baseProject ships ESD1, so strip it for the negative case.)
+    var pNoESD = baseProject()
+    pNoESD.components.removeAll { $0.reference == "ESD1" }
+    let usbWarn = DesignRuleEngine.check(pNoESD).contains {
         $0.category == "PowerTree" && $0.message.contains("ESD")
     }
     check(usbWarn, "USB-C without ESD protection warns")
-    var p3 = baseProject()
-    let esd = bom("ESD1", "USBLC6-2SC6 ESD Protection", .ic, 20, 20, 2, 1)
-    p3.components.append(esd)
-    check(!DesignRuleEngine.check(p3).contains {
+    check(!DesignRuleEngine.check(baseProject()).contains {
         $0.category == "PowerTree" && $0.message.contains("ESD")
     }, "ESD part silences warning")
 }
@@ -1098,6 +1105,36 @@ do {
     _ = FeatureAugmenter.augment(&p2, prompt: "robot arm with servo")
     check(p2.components.contains { $0.name.contains("SG90") }, "servo → SG90")
     check(!p2.components.contains { $0.name.contains("DRV8833") }, "no motor driver for servo")
+}
+
+// ---------- Layout heuristics (decoupling distance, rail width) ----------
+section("Layout heuristics")
+do {
+    var p = baseProject()
+    // Bare IC far from every cap → proximity warn.
+    p.components.append(bom("U9", "LD1117 Voltage Regulator", .ic, 50, 70, 5, 5))
+    let prox = DesignRuleEngine.check(p).contains {
+        $0.category == "Layout" && $0.message.contains("decoupling cap")
+    }
+    check(prox, "far decoupling cap flagged")
+    // Cap next to U9 → warning clears for it.
+    p.components.append(bom("C8", "100nF capacitor 0402", .passive, 51, 68, 1, 0.5))
+    check(!DesignRuleEngine.check(p).contains {
+        $0.category == "Layout" && $0.message.contains("U9")
+    }, "nearby cap clears proximity warning")
+    // Undersized power rail → warning.
+    var p2 = baseProject()
+    p2.nets.append(ElectricalNet(name: "VBUS_5V", nodes: ["J1", "U2"],
+                                 routePoints: [], traceWidthMm: 0.2,
+                                 isPowerRail: true))
+    check(DesignRuleEngine.check(p2).contains {
+        $0.category == "Layout" && $0.message.contains("VBUS_5V")
+    }, "0.2mm power rail flagged")
+    // Module-type parts are exempt from the proximity rule.
+    var p3 = baseProject()
+    check(!DesignRuleEngine.check(p3).contains {
+        $0.category == "Layout" && $0.message.contains("U1")
+    }, "module IC exempt from decoupling distance")
 }
 
 // ---------- PinDatabase expansion ----------

@@ -21,6 +21,7 @@ enum DesignRuleEngine {
         electrical(&v, p)
         fab(&v, p)
         powerTree(&v, p)
+        layoutHeuristics(&v, p)
         return v.sorted { severityRank($0.severity) > severityRank($1.severity) }
     }
 
@@ -244,6 +245,50 @@ enum DesignRuleEngine {
             if !hasPullup {
                 v.append(.init(severity: .warning, category: "PowerTree",
                                message: "I2C bus has no pull-up resistors", ref: nil))
+            }
+        }
+    }
+
+    // MARK: - Layout heuristics (pcb-inspector / kicad-mcp-pro style)
+
+    /// Engineering heuristics beyond geometric DRC: decoupling-cap
+    /// proximity to ICs (PLR-001/DC-001 class) and power-rail trace width
+    /// (HEUR-PWR-001 class). Warnings only — heuristics, not rule errors.
+    private static func layoutHeuristics(_ v: inout [DRCViolation], _ p: HardwareProject) {
+        // PLR-001: every IC/radio should have a decoupling capacitor within
+        // ~6 mm. Module-style parts (WROOM/dongle/breakout) integrate their
+        // own decoupling and are exempt.
+        let decaps = p.components.filter {
+            $0.kind == .passive &&
+            ($0.name.lowercased().contains("capacitor") ||
+             $0.name.lowercased().contains("decoupl"))
+        }
+        if !decaps.isEmpty {
+            for ic in p.components where ic.kind == .ic || ic.kind == .radio {
+                let n = ic.name.lowercased()
+                guard !n.contains("module") && !n.contains("wroom") &&
+                      !n.contains("dongle") && !n.contains("breakout") else { continue }
+                let nearest = decaps.map {
+                    hypot($0.xMm - ic.xMm, $0.yMm - ic.yMm)
+                }.min() ?? .infinity
+                if nearest > 6.0 {
+                    v.append(.init(severity: .warning, category: "Layout",
+                        message: "\(ic.reference) nearest decoupling cap is \(Int(nearest))mm away (>6mm)",
+                        ref: ic.reference))
+                }
+            }
+        }
+        // HEUR-PWR-001: main power rails (VBUS/VDD/VBAT — not GND returns)
+        // below 0.4 mm are undersized for their current.
+        for net in p.nets where net.isPowerRail && net.nodes.count >= 2 {
+            let n = net.name.uppercased()
+            guard !n.contains("GND"),
+                  n.contains("VBUS") || n.contains("VDD") || n.contains("VBAT") ||
+                  n.contains("5V") || n.contains("3V3") || n.contains("VIN") else { continue }
+            if net.traceWidthMm < 0.4 {
+                v.append(.init(severity: .warning, category: "Layout",
+                    message: "Power rail \(net.name) routed at \(net.traceWidthMm)mm (<0.4mm)",
+                    ref: nil))
             }
         }
     }

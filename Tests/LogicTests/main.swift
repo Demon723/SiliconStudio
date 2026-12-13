@@ -1228,6 +1228,35 @@ do {
           "bad wrdata → nil")
 }
 
+// ---------- KiCadDrcRunner ----------
+section("KiCadDrcRunner")
+do {
+    // Realistic kicad-cli pcb drc --format json shape (KiCad 8/9).
+    let json = """
+    {
+      "coordinate_units": "mm",
+      "kicad_version": "8.0.0",
+      "source": "test.kicad_pcb",
+      "unconnected_items": [{"description": "a"}, {"description": "b"}],
+      "violations": [
+        {"description": "Clearance violation", "severity": "error",
+         "type": "clearance", "items": []},
+        {"description": "Track has unconnected items", "severity": "warning",
+         "type": "unconnected_items", "items": []}
+      ]
+    }
+    """
+    let r = KiCadDrcRunner.parseReport(Data(json.utf8))!
+    check(r.violations.count == 2, "drc violations parsed")
+    check(r.errorCount == 1 && r.warningCount == 1, "severity counts")
+    check(r.unconnectedCount == 2, "unconnected items counted")
+    check(r.violations[0].type == "clearance", "violation type parsed")
+    check(KiCadDrcRunner.parseReport(Data("not json".utf8)) == nil,
+          "bad JSON → nil")
+    check(KiCadDrcRunner.parseReport(Data("{}".utf8))?.violations.isEmpty == true,
+          "empty report parses clean")
+}
+
 // ---------- Summary ----------
 print("\n========================================")
 print("RESULT: \(pass) passed, \(fail) failed")

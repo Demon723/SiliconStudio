@@ -32,7 +32,8 @@ TEST_SOURCES = \
 	$(SRC_DIR)/FreeroutingBridge.swift \
 	$(SRC_DIR)/JLCPartsClient.swift \
 	$(SRC_DIR)/NgspiceRunner.swift \
-	$(SRC_DIR)/FeatureAugmenter.swift
+	$(SRC_DIR)/FeatureAugmenter.swift \
+	$(SRC_DIR)/KiCadDrcRunner.swift
 
 .PHONY: all build test clean run
 

@@ -2572,11 +2572,23 @@ struct ContentView: View {
         Task {
             let lcsc = await JLCPartsClient.resolveLCSC(project)
             let result = ManufacturingExporter.exportAll(project: project, to: url, lcsc: lcsc)
+            // Fab-grade sign-off: if KiCad's kicad-cli is installed, run a
+            // real DRC on the exported board and append the verdict.
+            var drcNote = ""
+            if let boardName = result.written.first(where: { $0.hasSuffix(".kicad_pcb") }) {
+                let boardPath = url.appendingPathComponent(boardName).path
+                drcNote = await Task.detached {
+                    guard let report = KiCadDrcRunner.drc(boardPath: boardPath) else { return "" }
+                    return report.violations.isEmpty
+                        ? " · KiCad DRC clean"
+                        : " · KiCad DRC: \(report.errorCount) error(s), \(report.warningCount) warning(s)"
+                }.value
+            }
             await MainActor.run {
                 if result.errors.isEmpty {
-                    exportStatus = "Wrote \(result.written.count) files to \(url.lastPathComponent)"
+                    exportStatus = "Wrote \(result.written.count) files to \(url.lastPathComponent)\(drcNote)"
                 } else {
-                    exportStatus = "Errors: \(result.errors.joined(separator: ", "))"
+                    exportStatus = "Errors: \(result.errors.joined(separator: ", "))\(drcNote)"
                 }
             }
         }

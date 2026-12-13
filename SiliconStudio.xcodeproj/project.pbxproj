@@ -25,6 +25,7 @@ AA1000000000000000000029 /* FreeroutingBridge.swift in Sources */ = {isa = PBXBu
 AA1000000000000000000030 /* JLCPartsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000030 /* JLCPartsClient.swift */; };
 AA1000000000000000000031 /* NgspiceRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000031 /* NgspiceRunner.swift */; };
 AA1000000000000000000032 /* FeatureAugmenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000032 /* FeatureAugmenter.swift */; };
+AA1000000000000000000033 /* KiCadDrcRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000033 /* KiCadDrcRunner.swift */; };
 		AA1000000000000000000027 /* ElectricalValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000027 /* ElectricalValidator.swift */; };
 		AA1000000000000000000028 /* ElectricalRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000028 /* ElectricalRepair.swift */; };
 		AA1000000000000000000026 /* PinDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000026 /* PinDatabase.swift */; };
@@ -67,6 +68,7 @@ AA2000000000000000000029 /* FreeroutingBridge.swift */ = {isa = PBXFileReference
 AA2000000000000000000030 /* JLCPartsClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JLCPartsClient.swift; sourceTree = "<group>"; };
 AA2000000000000000000031 /* NgspiceRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NgspiceRunner.swift; sourceTree = "<group>"; };
 AA2000000000000000000032 /* FeatureAugmenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureAugmenter.swift; sourceTree = "<group>"; };
+AA2000000000000000000033 /* KiCadDrcRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiCadDrcRunner.swift; sourceTree = "<group>"; };
 		AA2000000000000000000027 /* ElectricalValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElectricalValidator.swift; sourceTree = "<group>"; };
 		AA2000000000000000000028 /* ElectricalRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElectricalRepair.swift; sourceTree = "<group>"; };
 		AA2000000000000000000026 /* PinDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinDatabase.swift; sourceTree = "<group>"; };
@@ -122,6 +124,7 @@ AA2000000000000000000032 /* FeatureAugmenter.swift */ = {isa = PBXFileReference;
 				AA2000000000000000000030 /* JLCPartsClient.swift */,
 				AA2000000000000000000031 /* NgspiceRunner.swift */,
 				AA2000000000000000000032 /* FeatureAugmenter.swift */,
+				AA2000000000000000000033 /* KiCadDrcRunner.swift */,
 				AA2000000000000000000027 /* ElectricalValidator.swift */,
 				AA2000000000000000000028 /* ElectricalRepair.swift */,
 				AA2000000000000000000026 /* PinDatabase.swift */,
@@ -259,6 +262,7 @@ AA2000000000000000000032 /* FeatureAugmenter.swift */ = {isa = PBXFileReference;
 				AA1000000000000000000030 /* JLCPartsClient.swift in Sources */,
 				AA1000000000000000000031 /* NgspiceRunner.swift in Sources */,
 				AA1000000000000000000032 /* FeatureAugmenter.swift in Sources */,
+				AA1000000000000000000033 /* KiCadDrcRunner.swift in Sources */,
 				AA1000000000000000000027 /* ElectricalValidator.swift in Sources */,
 				AA1000000000000000000028 /* ElectricalRepair.swift in Sources */,
 				AA1000000000000000000026 /* PinDatabase.swift in Sources */,

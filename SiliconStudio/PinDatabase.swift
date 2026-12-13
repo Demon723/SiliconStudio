@@ -240,6 +240,21 @@ enum PinDatabase {
             ("MOSI", .signal), ("MISO", .signal), ("SCK", .signal),
             ("SCS", .signal), ("INT", .signal), ("RST", .signal),
         ])),
+        // Specific sensor parts must precede the generic "sensor"/"vl53"
+        // fallbacks below.
+        (["vl53l1x", "vl53l4cd", "lidar"], out([
+            ("VIN", .power), ("GND", .ground),
+            ("SCL", .signal), ("SDA", .signal),
+            ("INT", .signal), ("XSHUT", .signal),
+        ])),
+        (["tcs34725", "color sensor"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal), ("INT", .signal),
+        ])),
+        (["ttp223", "touch sensor", "capacitive touch"], out([
+            ("VCC", .power), ("GND", .ground), ("SIG", .signal),
+            ("A", .signal), ("B", .signal),
+        ])),
         (["mpu-6050", "mpu6050", "imu"], out([
             ("VDD", .power), ("GND", .ground),
             ("SDA", .signal), ("SCL", .signal),
@@ -341,6 +356,111 @@ enum PinDatabase {
             ("D2", .signal), ("D3", .signal), ("D4", .signal),
             ("D5", .signal), ("D6", .signal), ("D7", .signal),
             ("PWDN", .signal), ("RESET", .signal),
+        ])),
+
+        // --- Connectivity / wireless ---
+        (["esp8266", "esp-12", "nodemcu"], out([
+            ("3V3", .power), ("GND", .ground), ("EN", .signal),
+            ("GPIO0", .signal), ("GPIO1", .signal), ("GPIO2", .signal),
+            ("GPIO3", .signal), ("GPIO4", .signal), ("GPIO5", .signal),
+            ("GPIO12", .signal), ("GPIO13", .signal), ("GPIO14", .signal),
+            ("GPIO15", .signal), ("TX", .signal), ("RX", .signal),
+        ])),
+        (["nrf24l01", "nrf24", "si24r1"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("CE", .signal), ("CSN", .signal),
+            ("SCK", .signal), ("MOSI", .signal), ("MISO", .signal),
+            ("IRQ", .signal),
+        ])),
+        (["hc-05", "hc05", "hc-06", "hc06", "bluetooth module", "ble module"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("TXD", .signal), ("RXD", .signal), ("STATE", .signal),
+        ])),
+        (["sim800", "sim7600", "sim808", "gsm module", "4g module", "lte module"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("TXD", .signal), ("RXD", .signal), ("RST", .signal),
+        ])),
+
+        // --- IO expanders / drivers / actuators ---
+        (["mcp23017", "mcp23x17"], out([
+            ("VDD", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal), ("INT", .signal),
+            ("RESET", .signal), ("ADDR", .signal),
+        ])),
+        (["pcf8574", "pcf8575"], out([
+            ("VDD", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal), ("INT", .signal),
+            ("ADDR", .signal),
+        ])),
+        (["uln2003", "darlington"], out([
+            ("COM", .power), ("GND", .ground),
+            ("IN1", .signal), ("IN2", .signal), ("IN3", .signal),
+            ("IN4", .signal), ("IN5", .signal), ("IN6", .signal),
+            ("IN7", .signal), ("IN8", .signal),
+        ])),
+        (["a4988", "drv8825", "tmc2209", "stepper driver"], out([
+            ("VMOT", .power), ("VDD", .power), ("GND", .ground),
+            ("STEP", .signal), ("DIR", .signal),
+            ("MS1", .signal), ("MS2", .signal), ("MS3", .signal),
+            ("ENABLE", .signal), ("RESET", .signal), ("SLEEP", .signal),
+        ])),
+        (["drv8833", "tb6612", "motor driver"], out([
+            ("VM", .power), ("VCC", .power), ("GND", .ground),
+            ("AIN1", .signal), ("AIN2", .signal),
+            ("BIN1", .signal), ("BIN2", .signal),
+            ("STBY", .signal), ("AO1", .signal), ("AO2", .signal),
+        ])),
+        (["sg90", "servo", "mg90s"], out([
+            ("VCC", .power), ("GND", .ground), ("SIG", .signal),
+        ])),
+
+        // --- Audio / sensing add-ons ---
+        (["inmp441", "mems microphone", "mic module"], out([
+            ("VDD", .power), ("GND", .ground),
+            ("SCK", .signal), ("WS", .signal), ("SD", .signal),
+        ])),
+        (["max7219", "dot matrix"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("DIN", .signal), ("CLK", .signal), ("LOAD", .signal),
+        ])),
+        (["ads1115"], out([
+            ("VDD", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal), ("ADDR", .signal),
+            ("ALERT", .signal),
+        ])),
+        (["sht30", "sht31", "sht4x"], out([
+            ("VDD", .power), ("GND", .ground),
+            ("SDA", .signal), ("SCL", .signal),
+        ])),
+        (["mcp3008", "mcp3208", "adc spi"], out([
+            ("VDD", .power), ("DGND", .ground), ("AGND", .ground),
+            ("CLK", .signal), ("DIN", .signal), ("DOUT", .signal),
+            ("CS", .signal),
+        ])),
+        (["as5600", "magnetic encoder"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("SCL", .signal), ("SDA", .signal),
+            ("IN", .signal), ("OUT", .signal),
+        ])),
+
+        // --- Power / interface ---
+        (["lm2596", "mp1584", "xl4015", "xl4005", "buck", "step-down"], out([
+            ("VIN", .power), ("GND", .ground),
+            ("EN", .signal), ("FB", .signal),
+        ])),
+        // NOTE: no bare "ldo" key — it substring-matches "pulldown".
+        (["ap2112", "me6211", "sy8088", "rt9193", "low dropout"], out([
+            ("VIN", .power), ("VOUT", .power), ("GND", .ground),
+            ("EN", .signal), ("BP", .signal),
+        ])),
+        (["ft232", "ch340", "cp210", "usb-serial", "usb serial"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("TXD", .signal), ("RXD", .signal),
+            ("DTR", .signal), ("RTS", .signal), ("CTS", .signal),
+        ])),
+        (["relay", "srd-05", "songle"], out([
+            ("VCC", .power), ("GND", .ground), ("IN", .signal),
+            ("COM", .signal), ("NO", .signal), ("NC", .signal),
         ])),
 
         // --- Passives (last: generic names) ---

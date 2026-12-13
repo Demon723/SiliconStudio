@@ -1075,7 +1075,7 @@ final class AIHardwareOrchestrator: ObservableObject {
     /// guard — a schema-valid board that silently drops the requested radio
     /// or display is a fake generation even if every pin is legal.
     /// Returns human-readable labels of requested-but-missing features.
-    static func featureGaps(prompt: String, project: HardwareProject) -> [String] {
+    nonisolated static func featureGaps(prompt: String, project: HardwareProject) -> [String] {
         let p = " " + prompt.lowercased() + " "
         let names = project.components.map { $0.name.lowercased() }.joined(separator: "|")
         let kinds = Set(project.components.map(\.kind))
@@ -1203,6 +1203,14 @@ final class AIHardwareOrchestrator: ObservableObject {
     private func finish(with project: HardwareProject, usedFallback: Bool,
                         prompt: String = "") {
         var final = project
+        // Anti-hallucination: if the prompt asked for features the design
+        // lacks, add real catalog parts for them BEFORE routing/DRC so the
+        // additions get the same pin-repair + routing treatment.
+        let preGaps = Self.featureGaps(prompt: prompt, project: final)
+        var autoAdded: [String] = []
+        if !preGaps.isEmpty {
+            autoAdded = FeatureAugmenter.augment(&final, prompt: prompt)
+        }
         final = Self.postProcess(final, skipDRC: false)
         self.project = final
         // Prefer the real ngspice simulator when installed; the built-in
@@ -1221,11 +1229,15 @@ final class AIHardwareOrchestrator: ObservableObject {
             : "Generated via API. ")
             + "\(final.components.count) components, \(final.nets.count) nets. "
             + "Verification: \(flag) \(grade) \(report.score)/100."
-        // Anti-hallucination: surface requested features the design lacks
-        // instead of letting a valid-looking board silently drop them.
+        // Anti-hallucination: surface requested features the design still
+        // lacks after augmentation — a valid-looking board must not
+        // silently drop what was asked for.
         let gaps = Self.featureGaps(prompt: prompt, project: final)
+        if !autoAdded.isEmpty {
+            msg += " Auto-added missing features: \(autoAdded.joined(separator: ", "))."
+        }
         if !gaps.isEmpty {
-            msg += " Missing requested features: \(gaps.joined(separator: ", "))."
+            msg += " Still missing requested features: \(gaps.joined(separator: ", "))."
         }
         self.statusMessage = msg
     }

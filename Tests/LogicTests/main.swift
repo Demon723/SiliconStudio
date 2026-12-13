@@ -984,6 +984,60 @@ do {
           "µm→mm + y-flip correct (got \(traces[0][0]),\(traces[0][1]))")
 }
 
+// ---------- FeatureAugmenter ----------
+section("FeatureAugmenter")
+do {
+    // Design lacks lora/gps/camera/sensor — prompt demands them.
+    var p = baseProject()
+    let prompt = "esp32 board with lora radio, gps, camera and temp sensor"
+    let preGaps = AIHardwareOrchestrator.featureGaps(prompt: prompt, project: p)
+    check(preGaps.contains("lora radio") && preGaps.contains("gps") &&
+          preGaps.contains("camera"), "gaps detected pre-augment: \(preGaps)")
+    let added = FeatureAugmenter.augment(&p, prompt: prompt)
+    check(added.contains("lora radio"), "lora added")
+    check(added.contains("gps"), "gps added")
+    check(added.contains("camera"), "camera added")
+    check(added.contains("environmental sensor"), "sensor added")
+    check(p.components.contains { $0.name.contains("SX1262") }, "SX1262 present")
+    check(p.components.contains { $0.name.contains("Neo-6M") }, "Neo-6M present")
+    check(p.components.contains { $0.name.contains("OV2640") }, "OV2640 present")
+    check(p.components.contains { $0.name.contains("BME280") }, "BME280 present")
+    // I2C pull-ups auto-added for the new sensors.
+    check(p.components.contains {
+        $0.name.lowercased().contains("pull-up")
+    }, "I2C pull-ups added")
+    // Post-processed result must be electrically clean.
+    let q = AIHardwareOrchestrator.postProcess(p, skipDRC: true)
+    let errs = ElectricalValidator.validate(q).filter { $0.level == .error }
+    check(errs.isEmpty, "augmented design has zero electrical errors \(errs.map(\.message))")
+    let postGaps = AIHardwareOrchestrator.featureGaps(prompt: prompt, project: q)
+    check(postGaps.isEmpty, "no feature gaps remain after augment+postProcess \(postGaps)")
+    // New parts got real routes.
+    check(q.routedTraces.count > p.routedTraces.count, "new nets routed")
+
+    // WiFi gap on a non-wireless MCU → ESP32-S3 swap.
+    var p2 = baseProject()
+    if let i = p2.components.firstIndex(where: { $0.reference == "U1" }) {
+        p2.components[i].name = "STM32F411CEU6 MCU"
+        p2.components[i].partNumber = "STM32F411CEU6"
+    }
+    let added2 = FeatureAugmenter.augment(&p2, prompt: "wifi weather station")
+    check(added2.contains("wifi"), "wifi gap auto-fixed via MCU swap")
+    check(p2.components.contains { $0.name.contains("ESP32-S3") }, "MCU swapped to ESP32-S3")
+    let q2 = AIHardwareOrchestrator.postProcess(p2, skipDRC: true)
+    check(AIHardwareOrchestrator.featureGaps(prompt: "wifi weather station",
+                                           project: q2).isEmpty,
+          "wifi gap closed after swap+repair")
+    check(ElectricalValidator.validate(q2).filter { $0.level == .error }.isEmpty,
+          "swapped MCU design electrically clean")
+
+    // Prompt already satisfied → no-op.
+    var p3 = baseProject()
+    let before = p3.components.count
+    _ = FeatureAugmenter.augment(&p3, prompt: "simple led blinky board")
+    check(p3.components.count == before, "no-op when no gaps")
+}
+
 // ---------- PinDatabase expansion ----------
 section("PinDatabase expansion")
 do {
@@ -999,6 +1053,29 @@ do {
         .pin(named: "MOSI") != nil, "W5500 MOSI pin")
     check(PinDatabase.pinout(forName: "MPU9250 IMU")?
         .pin(named: "SDA") != nil, "MPU9250 beats generic 'imu' fallback")
+    // Round-2 families
+    check(PinDatabase.pinout(forName: "ESP8266 WiFi Module")?
+        .pin(named: "GPIO0") != nil, "ESP8266 GPIO0")
+    check(PinDatabase.pinout(forName: "NRF24L01 Radio")?
+        .pin(named: "CSN") != nil, "NRF24L01 CSN")
+    check(PinDatabase.pinout(forName: "HC-05 Bluetooth")?
+        .pin(named: "TXD") != nil, "HC-05 TXD")
+    check(PinDatabase.pinout(forName: "A4988 Stepper Driver")?
+        .pin(named: "STEP") != nil, "A4988 STEP")
+    check(PinDatabase.pinout(forName: "SG90 Servo")?
+        .pin(named: "SIG") != nil, "SG90 SIG")
+    check(PinDatabase.pinout(forName: "VL53L1X ToF")?
+        .pin(named: "XSHUT") != nil, "VL53L1X beats generic 'vl53' fallback")
+    check(PinDatabase.pinout(forName: "TCS34725 Color Sensor")?
+        .pin(named: "SDA") != nil, "TCS34725 beats generic 'sensor' fallback")
+    check(PinDatabase.pinout(forName: "5V Relay")?
+        .pin(named: "COM") != nil, "relay COM")
+    check(PinDatabase.pinout(forName: "LM2596 Buck Converter")?
+        .pin(named: "FB") != nil, "LM2596 FB")
+    check(PinDatabase.pinout(forName: "ADS1115 ADC")?
+        .pin(named: "ALERT") != nil, "ADS1115 ALERT")
+    check(PinDatabase.pinout(forName: "MCP3008 ADC")?
+        .pin(named: "DOUT") != nil, "MCP3008 DOUT (SPI, not I2C)")
 }
 
 // ---------- JLCPartsClient parsing ----------

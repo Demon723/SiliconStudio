@@ -185,6 +185,20 @@ enum DesignRuleEngine {
         if !has(.passive) {
             v.append(.init(severity: .warning, category: "PowerTree",
                            message: "No decoupling capacitors", ref: nil))
+        } else {
+            // ICs without ANY capacitive element on the BOM have no
+            // decoupling — a real board needs ~100nF per rail per IC.
+            let hasIC = p.components.contains { $0.kind == .ic || $0.kind == .radio }
+            let hasCap = p.components.contains {
+                $0.kind == .passive &&
+                ($0.name.lowercased().contains("capacitor") ||
+                 $0.name.lowercased().contains("decoupl") ||
+                 $0.value.contains("100n") || $0.value.contains("0.1"))
+            }
+            if hasIC && !hasCap {
+                v.append(.init(severity: .warning, category: "PowerTree",
+                               message: "ICs present but no decoupling capacitors", ref: nil))
+            }
         }
         _ = hasRef
 

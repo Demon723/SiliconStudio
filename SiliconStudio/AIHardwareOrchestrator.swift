@@ -148,7 +148,7 @@ final class AIHardwareOrchestrator: ObservableObject {
         p.spice.loadResistanceOhm = load
         p.spice.decouplingCapacitanceUF = capUF
         project = p
-        waveform = Self.runSimulation(p.spice)
+        waveform = NgspiceRunner.waveform(for: p) ?? Self.runSimulation(p.spice)
     }
 
     // MARK: OpenAI-compatible endpoint (Principal Hardware Architect schema)
@@ -1205,7 +1205,10 @@ final class AIHardwareOrchestrator: ObservableObject {
         var final = project
         final = Self.postProcess(final, skipDRC: false)
         self.project = final
-        self.waveform = Self.runSimulation(final.spice)
+        // Prefer the real ngspice simulator when installed; the built-in
+        // C++ engine is the fallback.
+        self.waveform = NgspiceRunner.waveform(for: final)
+            ?? Self.runSimulation(final.spice)
         self.usedOfflineFallback = usedFallback
         self.isGenerating = false
         // Surface the deterministic verification grade so "accurate" is a

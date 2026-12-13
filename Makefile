@@ -29,7 +29,9 @@ TEST_SOURCES = \
 	$(SRC_DIR)/ElectricalValidator.swift \
 	$(SRC_DIR)/ElectricalRepair.swift \
 	$(SRC_DIR)/DesignVerification.swift \
-	$(SRC_DIR)/FreeroutingBridge.swift
+	$(SRC_DIR)/FreeroutingBridge.swift \
+	$(SRC_DIR)/JLCPartsClient.swift \
+	$(SRC_DIR)/NgspiceRunner.swift
 
 .PHONY: all build test clean run
 

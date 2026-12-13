@@ -65,4 +65,58 @@ enum ComponentAdvisor {
                 note: rule.note)
         }
     }
+
+    /// JLCPCB-catalog-backed suggestions: resolves each component against
+    /// the live jlcsearch API and returns in-stock matches with LCSC number,
+    /// price and stock. Best-effort — offline yields an empty array.
+    static func jlcSuggestions(_ p: HardwareProject) async -> [SubstitutionAdvice] {
+        var out: [SubstitutionAdvice] = []
+        for c in p.components {
+            let name = c.name.lowercased()
+            let needle = (c.partNumber.isEmpty ? c.name : c.partNumber).lowercased()
+
+            // Passives: value+package lookup.
+            if name.contains("resistor") || name.contains("capacitor") ||
+               name.contains("inductor") || name.contains(" pull") ||
+               name.contains("decoupl") {
+                if let part = await JLCPartsClient.findPassive(name: name),
+                   let lcsc = part.lcsc {
+                    out.append(SubstitutionAdvice(
+                        designator: c.reference, partName: c.name, risk: .low,
+                        suggestions: ["LCSC \(lcsc) · \(part.mfr ?? "") · \(part.summary)"],
+                        note: "JLCPCB in-stock match for \(c.name)."))
+                }
+                continue
+            }
+
+            guard let cat = JLCPartsClient.Category.guess(name) else { continue }
+            let parts = await JLCPartsClient.fetch(category: cat)
+            let inStock = parts.filter { $0.inStock != false }
+            // Exact-ish match on MPN or description.
+            let hit = inStock.first {
+                let hay = "\($0.mfr ?? "") \($0.description ?? "")".lowercased()
+                return hay.contains(needle) ||
+                       (needle.count >= 4 && needle.contains($0.mfr?.lowercased() ?? "\u{0}"))
+            }
+            var lines: [String] = []
+            if let hit, let lcsc = hit.lcsc {
+                lines.append("LCSC \(lcsc) · \(hit.mfr ?? "") · \(hit.summary)")
+            }
+            // Up to 2 in-stock alternates (different MPN).
+            let alts = inStock.filter {
+                $0.mfr != hit?.mfr && $0.lcsc != hit?.lcsc
+            }.prefix(2)
+            for a in alts {
+                if let lcsc = a.lcsc {
+                    lines.append("alt: LCSC \(lcsc) · \(a.mfr ?? "") · \(a.summary)")
+                }
+            }
+            guard !lines.isEmpty else { continue }
+            out.append(SubstitutionAdvice(
+                designator: c.reference, partName: c.name, risk: .low,
+                suggestions: lines,
+                note: "JLCPCB catalog data (jlcsearch) — verify pin compatibility before swapping."))
+        }
+        return out
+    }
 }

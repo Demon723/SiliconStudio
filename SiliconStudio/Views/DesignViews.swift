@@ -783,7 +783,12 @@ struct DRCSheet: View {
 
 struct AdvisorSheet: View {
     let advices: [SubstitutionAdvice]
+    var project: HardwareProject? = nil
     @Environment(\.dismiss) private var dismiss
+    @State private var jlcAdvices: [SubstitutionAdvice] = []
+    @State private var jlcLoading = false
+
+    private var allAdvices: [SubstitutionAdvice] { advices + jlcAdvices }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -792,6 +797,19 @@ struct AdvisorSheet: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(UI.text)
                 Spacer()
+                if project != nil {
+                    Button(jlcLoading ? "Checking JLCPCB…" : "Check JLCPCB stock") {
+                        jlcLoading = true
+                        Task {
+                            if let p = project {
+                                jlcAdvices = await ComponentAdvisor.jlcSuggestions(p)
+                            }
+                            jlcLoading = false
+                        }
+                    }
+                    .font(.system(size: 10, weight: .semibold))
+                    .disabled(jlcLoading)
+                }
                 Text("Heuristic — verify stock & pricing at distributor")
                     .font(.system(size: 10))
                     .foregroundStyle(UI.textDim)
@@ -802,7 +820,7 @@ struct AdvisorSheet: View {
                 .buttonStyle(.plain)
             }
 
-            if advices.isEmpty {
+            if allAdvices.isEmpty {
                 Text("No known parts flagged — all components are commodity or current-gen.")
                     .font(.system(size: 12))
                     .foregroundStyle(UI.textDim)
@@ -811,7 +829,7 @@ struct AdvisorSheet: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        ForEach(advices) { a in
+                        ForEach(allAdvices) { a in
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
                                     Text("\(a.designator) · \(a.partName)")

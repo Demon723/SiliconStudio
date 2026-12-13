@@ -11,8 +11,11 @@ enum ManufacturingExporter {
         var errors: [String] = []
     }
 
-    /// Writes .kicad_pcb, .gtl, .cir and .stl into `directory`.
-    static func exportAll(project: HardwareProject, to directory: URL) -> ExportResult {
+    /// Writes .kicad_pcb, .gtl, .cir, .bom.csv, .cpl.csv, .jlcpcb-bom.csv,
+    /// .dsn and the enclosure .stl into `directory`.
+    /// `lcsc` maps designator → LCSC part number (from JLCPartsClient).
+    static func exportAll(project: HardwareProject, to directory: URL,
+                          lcsc: [String: Int] = [:]) -> ExportResult {
         var result = ExportResult()
         let base = directory.appendingPathComponent(sanitized(project.name)).path
 
@@ -21,7 +24,7 @@ enum ManufacturingExporter {
         write("\(base).cir", spiceNetlist(project), to: &result)
         write("\(base).bom.csv", bomCSV(project), to: &result)
         write("\(base).cpl.csv", cplCSV(project), to: &result)
-        write("\(base).jlcpcb-bom.csv", jlcpcbBOM(project), to: &result)
+        write("\(base).jlcpcb-bom.csv", jlcpcbBOM(project, lcsc: lcsc), to: &result)
         write("\(base).dsn", specctraDSN(project), to: &result)
 
         let stlURL = directory.appendingPathComponent("\(sanitized(project.name))-enclosure.stl")
@@ -239,19 +242,17 @@ enum ManufacturingExporter {
 
     // MARK: - JLCPCB BOM (.jlcpcb-bom.csv)
 
-    /// JLCPCB basic BOM layout. LCSC column is intentionally blank — part
-    /// numbers must be matched to LCSC stock in JLCPCB's cart or their
-    /// plugin before ordering.
-    static func jlcpcbBOM(_ p: HardwareProject) -> String {
+    /// JLCPCB basic BOM layout: Designator,Comment,Footprint,LCSC Part #,Qty.
+    /// `lcsc` maps designator → LCSC number when JLCPartsClient resolved it.
+    static func jlcpcbBOM(_ p: HardwareProject, lcsc: [String: Int] = [:]) -> String {
         var s = "Designator,Comment,Footprint,LCSC Part #,Quantity\n"
-        // Aggregate identical MPN+name+footprint placements like bomCSV does
-        // not — JLCPCB wants one row per designator group.
         for c in p.components {
             func q(_ v: String) -> String {
                 v.contains(",") || v.contains("\"")
                     ? "\"\(v.replacingOccurrences(of: "\"", with: "\"\""))\"" : v
             }
-            s += "\(q(c.reference)),\(q(c.name)),\(q(c.partNumber)),," +
+            let lcscNum = lcsc[c.reference].map(String.init) ?? ""
+            s += "\(q(c.reference)),\(q(c.name)),\(q(c.partNumber)),\(lcscNum)," +
                  "\(c.widthMm)x\(c.heightMm)mm,\(c.quantity)\n"
         }
         return s

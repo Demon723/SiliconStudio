@@ -202,7 +202,8 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showAdvisorSheet) {
-            AdvisorSheet(advices: orchestrator.project.map { ComponentAdvisor.analyze($0) } ?? [])
+            AdvisorSheet(advices: orchestrator.project.map { ComponentAdvisor.analyze($0) } ?? [],
+                         project: orchestrator.project)
                 .presentationBackground(UI.panel)
         }
         .sheet(isPresented: $showLibrarySheet) {
@@ -2567,11 +2568,17 @@ struct ContentView: View {
         panel.prompt = "Export Here"
         panel.message = "Choose a folder for manufacturing files"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let result = ManufacturingExporter.exportAll(project: project, to: url)
-        if result.errors.isEmpty {
-            exportStatus = "Wrote \(result.written.count) files to \(url.lastPathComponent)"
-        } else {
-            exportStatus = "Errors: \(result.errors.joined(separator: ", "))"
+        exportStatus = "Resolving JLCPCB part numbers…"
+        Task {
+            let lcsc = await JLCPartsClient.resolveLCSC(project)
+            let result = ManufacturingExporter.exportAll(project: project, to: url, lcsc: lcsc)
+            await MainActor.run {
+                if result.errors.isEmpty {
+                    exportStatus = "Wrote \(result.written.count) files to \(url.lastPathComponent)"
+                } else {
+                    exportStatus = "Errors: \(result.errors.joined(separator: ", "))"
+                }
+            }
         }
     }
 }

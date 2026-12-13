@@ -1001,6 +1001,57 @@ do {
         .pin(named: "SDA") != nil, "MPU9250 beats generic 'imu' fallback")
 }
 
+// ---------- JLCPartsClient parsing ----------
+section("JLCPartsClient")
+do {
+    // decodeParts: wrapper key varies; first array value wins.
+    let json = """
+    {"resistors":[{"lcsc":835,"mfr":"YAGEO RC0603FR-0710KL","package":"0603","description":"10k Res 1% 0603","stock":120000,"price1":0.0008,"in_stock":true},{"lcsc":836,"mfr":"FOO","stock":0,"in_stock":false}]}
+    """.data(using: .utf8)!
+    let parts = JLCPartsClient.decodeParts(json)
+    check(parts.count == 2, "decodeParts parses list (got \(parts.count))")
+    check(parts[0].lcsc == 835 && parts[0].inStock == true, "fields decoded")
+    check(parts[0].summary.contains("0603"), "summary includes package")
+    // resistanceParam / capacitanceParam
+    check(JLCPartsClient.resistanceParam("10kΩ Resistor 0603") == "resistance=10k",
+          "resistance param (got \(JLCPartsClient.resistanceParam("10kΩ Resistor 0603")))")
+    check(JLCPartsClient.capacitanceParam("10µF Decoupling Capacitor 0603") == "capacitance=10u",
+          "capacitance param µ→u (got \(JLCPartsClient.capacitanceParam("10µF Decoupling Capacitor 0603")))")
+    // Category guessing
+    check(JLCPartsClient.Category.guess("ESP32-S3-WROOM-1") == .microcontrollers, "esp32 → MCU cat")
+    check(JLCPartsClient.Category.guess("10kΩ Resistor 0603") == .resistors, "resistor cat")
+    check(JLCPartsClient.Category.guess("USB-C Connector") == .usbC, "usb-c cat")
+    check(JLCPartsClient.Category.guess("random thing") == nil, "unknown → nil")
+    // jlcpcbBOM fills LCSC column when map provided
+    var p = baseProject()
+    let bom = ManufacturingExporter.jlcpcbBOM(p, lcsc: [p.components[0].reference: 12345])
+    check(bom.contains("LCSC Part #"), "jlcpcb BOM header")
+    check(bom.contains(",12345,"), "lcsc number in row")
+    p.components.removeAll()
+    _ = p
+}
+
+// ---------- NgspiceRunner ----------
+section("NgspiceRunner")
+do {
+    let wrdata = """
+    # time                   v(vcc)
+    0.000000000000000e+00  5.000000000000000e+00
+    1.000000000000000e-03  4.800000000000000e+00
+    2.000000000000000e-03  4.200000000000000e+00
+    """
+    let w = NgspiceRunner.parseWrdata(wrdata, sampleCount: 3)!
+    check(w.times.count == 3 && w.volts.count == 3, "wrdata parsed")
+    check(abs(w.volts[0] - 5.0) < 0.001, "first voltage 5V")
+    check(abs(w.volts[2] - 4.2) < 0.001, "decay to 4.2V")
+    // Resample path
+    let w2 = NgspiceRunner.parseWrdata(wrdata, sampleCount: 5)!
+    check(w2.times.count == 5, "resampled to 5")
+    // Garbage → nil
+    check(NgspiceRunner.parseWrdata("no data here", sampleCount: 4) == nil,
+          "bad wrdata → nil")
+}
+
 // ---------- Summary ----------
 print("\n========================================")
 print("RESULT: \(pass) passed, \(fail) failed")

@@ -696,6 +696,17 @@ final class AIHardwareOrchestrator: ObservableObject {
             lcdSck: String, lcdMosi: String, lcdDc: String, lcdCs: String,
             lcdRst: String, btn: String, spk: String) {
         let n = name.lowercased()
+        if n.contains("esp32-s3") {
+            // ESP32-S3-WROOM-1 (QFN-56 castellated pin names).
+            return ("3V3", "GND", "IO8", "IO9", "IO13", "IO11", "IO12", "IO10",
+                    "IO4", "IO5", "IO6", "IO7", "IO15", "IO0", "IO16")
+        }
+        if n.contains("esp32-c3") || n.contains("c3-mini") {
+            // ESP32-C3: GPIO0-5, 12, 13, 18-21 only.
+            return ("3V3", "GND", "GPIO4", "GPIO5", "GPIO18", "GPIO19",
+                    "GPIO20", "GPIO21", "GPIO2", "GPIO3", "GPIO12", "GPIO13",
+                    "GPIO0", "GPIO1", "GPIO1")
+        }
         if n.contains("stm32") {
             return ("VDD", "GND", "PB7", "PB6", "PA5", "PA7", "PA6", "PA4",
                     "PB13", "PB15", "PB14", "PB12", "PA8", "PC13", "PA2")
@@ -708,9 +719,26 @@ final class AIHardwareOrchestrator: ObservableObject {
             return ("3V3_OUT", "GND", "GP0", "GP1", "GP2", "GP3", "GP4", "GP5",
                     "GP6", "GP7", "GP8", "GP9", "GP10", "GP22", "GP15")
         }
-        // ESP32-S3-WROOM-1 default (QFN-56 castellated pin names).
-        return ("3V3", "GND", "IO8", "IO9", "IO13", "IO11", "IO12", "IO10",
-                "IO4", "IO5", "IO6", "IO7", "IO15", "IO0", "IO16")
+        if n.contains("rp2350") {
+            return ("3V3_OUT", "GND", "GPIO0", "GPIO1", "GPIO2", "GPIO3",
+                    "GPIO4", "GPIO5", "GPIO6", "GPIO7", "GPIO8", "GPIO9",
+                    "GPIO22", "GPIO15", "GPIO16")
+        }
+        if n.contains("atmega") || n.contains("arduino") || n.contains("uno") {
+            // Arduino Uno header names (D0-D13, A0-A5).
+            return ("VIN", "GND", "A4", "A5", "D13", "D11", "D12", "D10",
+                    "D4", "D5", "D6", "D7", "D8", "D2", "D3")
+        }
+        if n.contains("esp-12") || n.contains("esp8266") || n.contains("nodemcu") {
+            // ESP8266/ESP-12: GPIO0-5, 12-15 (HSPI: 12=MISO,13=MOSI,14=SCLK,15=CS).
+            return ("3V3", "GND", "GPIO4", "GPIO5", "GPIO14", "GPIO13",
+                    "GPIO12", "GPIO15", "GPIO0", "GPIO1", "GPIO2", "GPIO3",
+                    "GPIO0", "GPIO4", "GPIO5")
+        }
+        // Classic ESP32 / ESP32-WROOM-32E (GPIOxx names).
+        return ("3V3", "GND", "GPIO21", "GPIO22", "GPIO18", "GPIO23",
+                "GPIO19", "GPIO5", "GPIO14", "GPIO27", "GPIO25", "GPIO26",
+                "GPIO4", "GPIO0", "GPIO16")
     }
 
     // MARK: Offline deterministic synthesizer (schema-compliant)
@@ -747,7 +775,7 @@ final class AIHardwareOrchestrator: ObservableObject {
         // USB-C is the power input — always populated (DRC requires a
         // connector and the VBUS net references J1 unconditionally).
         let wantsUSB = true
-        let wantsMCU = wantsAI || p.contains("esp32") || p.contains("mcu") || p.contains("arduino") || p.contains("stm32") || p.contains("rp2040") || p.contains("nrf52") || p.contains("core") || p.contains("processor") || p.contains("chip")
+        let wantsMCU = wantsAI || p.contains("esp32") || p.contains("esp8266") || p.contains("esp-12") || p.contains("nodemcu") || p.contains("mcu") || p.contains("arduino") || p.contains("atmega") || p.contains("stm32") || p.contains("rp2040") || p.contains("rp2350") || p.contains("nrf") || p.contains("core") || p.contains("processor") || p.contains("chip")
         let wantsSensor = p.contains("sensor") || p.contains("bme") || p.contains("imu") || p.contains("accelerometer") || p.contains("gps") || p.contains("temp")
 
         // Phone-like board when a display is requested; compact otherwise.
@@ -787,9 +815,16 @@ final class AIHardwareOrchestrator: ObservableObject {
 
         // U1 — main MCU, antenna keepout near top edge.
         let mcuName = p.contains("esp32-s3") ? "ESP32-S3-WROOM-1" :
+                      p.contains("esp32-c3") ? "ESP32-C3-MINI-1U" :
+                      p.contains("esp8266") || p.contains("esp-12") ? "ESP-12F" :
+                      p.contains("esp32") || p.contains("nodemcu") ? "ESP32-WROOM-32E" :
+                      p.contains("arduino") || p.contains("atmega") || p.contains("uno") ? "ATMEGA328P-AU" :
                       p.contains("stm32") ? "STM32F411CEU6" :
-                      p.contains("nrf52") ? "nRF52840-QIAA" :
-                      p.contains("rp2040") ? "RP2040" : "ESP32-S3-WROOM-1"
+                      p.contains("nrf52832") ? "nRF52832-QFAA" :
+                      p.contains("nrf52") || p.contains("nrf52840") ? "nRF52840-QIAA" :
+                      p.contains("rp2040") ? "RP2040" :
+                      p.contains("rp2350") ? "RP2350" :
+                      "ESP32-S3-WROOM-1"
         let mcuPkg = ComponentLibrary.spec(for: mcuName)
         components.append(comp("U1", "U1", mcuName, "MCU",
                                mcuX, mcuY, 1.6,

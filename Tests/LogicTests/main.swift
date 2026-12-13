@@ -729,6 +729,46 @@ do {
     check(PartPinout.norm("CS#") == "cs", "CS# normalizes to cs")
 }
 
+// ---------- Synthesizer MCU variety: prompt → correct MCU + real pins ----------
+section("Synthesizer MCU variety")
+await MainActor.run {
+    let cases: [(prompt: String, mcu: String)] = [
+        ("esp32 classic dev board", "ESP32-WROOM-32E"),
+        ("esp32-s3 ai camera gadget", "ESP32-S3-WROOM-1"),
+        ("esp32-c3 wifi sensor node", "ESP32-C3-MINI-1U"),
+        ("arduino uno weather logger", "ATMEGA328P-AU"),
+        ("rp2350 microcontroller project", "RP2350"),
+        ("rp2040 pico sensor board", "RP2040"),
+        ("nrf52832 bluetooth beacon", "nRF52832-QFAA"),
+        ("stm32 sensor board", "STM32F411CEU6"),
+        ("esp8266 nodemcu weather sensor", "ESP-12F"),
+    ]
+    for (prompt, mcu) in cases {
+        let spec = AIHardwareOrchestrator.synthesize(prompt: prompt)
+        let proj = AIHardwareOrchestrator.postProcess(
+            AIHardwareOrchestrator.project(from: spec))
+        let u1 = proj.components.first { $0.reference == "U1" }
+        check(u1?.name == mcu,
+              "\"\(prompt)\" → MCU \(u1?.name ?? "none") (expected \(mcu))")
+        guard let u1, let pinout = PinDatabase.pinout(forName: u1.name) else {
+            check(false, "\(mcu): no pinout — cannot verify pins")
+            continue
+        }
+        var phantom: [String] = []
+        for net in proj.nets {
+            if net.nodes.first == "U1", let fp = net.fromPin,
+               pinout.pin(named: fp) == nil {
+                phantom.append("\(net.name).from=\(fp)")
+            }
+            if net.nodes.count > 1, net.nodes[1] == "U1", let tp = net.toPin,
+               pinout.pin(named: tp) == nil {
+                phantom.append("\(net.name).to=\(tp)")
+            }
+        }
+        check(phantom.isEmpty, "\(mcu) phantom U1 pins: \(phantom)")
+    }
+}
+
 // ---------- ElectricalValidator: pin-level checks ----------
 section("ElectricalValidator")
 do {

@@ -1946,96 +1946,13 @@ struct ContentView: View {
         } else if t.hasPrefix("add ") {
             // add <part description> — inserts a catalog-accurate component
             // at the first free position respecting keepout + clearance.
-            guard var p = orchestrator.project else {
-                chatMessages.append(ChatMessage(role: "assistant", text: "Generate a device first."))
-                return
-            }
             let desc = String(t.dropFirst(4)).trimmingCharacters(in: .whitespaces)
             guard !desc.isEmpty else {
                 reply = "Add what? e.g. \"add red LED\", \"add 100nF cap\", \"add ESP32-S3\"."
                 chatMessages.append(ChatMessage(role: "assistant", text: reply))
                 return
             }
-            let dn = desc.lowercased()
-            let kind: ComponentKind =
-                dn.contains("display") || dn.contains("oled") || dn.contains("lcd") ? .display :
-                dn.contains("battery") || dn.contains("lipo") || dn.contains("18650") ? .battery :
-                dn.contains("usb") || dn.contains("connector") || dn.contains("jack") ||
-                dn.contains("header") ? .connector :
-                dn.contains("lora") || dn.contains("radio") || dn.contains("antenna") ||
-                dn.contains("wifi") || dn.contains("gps") ? .radio :
-                dn.contains("sensor") || dn.contains("bme") || dn.contains("imu") ? .sensor :
-                dn.contains("mcu") || dn.contains("esp") || dn.contains("chip") ||
-                dn.contains("ic ") || dn.contains("regulator") || dn.contains("charger") ||
-                dn.contains("amp") || dn.contains("pmic") ? .ic : .passive
-            let pkg = ComponentLibrary.spec(for: desc)
-            let custom = CustomPartsStore.shared.spec(for: desc)
-            let defaults: (w: Double, h: Double) = {
-                switch kind {
-                case .ic: return (7, 7); case .radio: return (16, 16)
-                case .sensor: return (3.5, 3.5); case .connector: return (9, 7.5)
-                case .display: return (27, 27); case .battery: return (20, 30)
-                case .passive: return (2, 1.2)
-                }
-            }()
-            let w = custom?.widthMM ?? (pkg.isCatalogMatch ? pkg.widthMM : defaults.w)
-            let h = custom?.heightMM ?? (pkg.isCatalogMatch ? pkg.lengthMM : defaults.h)
-            // Reference prefix from name keywords, else kind.
-            let prefix = dn.contains("cap") ? "C" : dn.contains("res") ? "R" :
-                dn.contains("ind") || dn.contains("coil") ? "L" :
-                dn.contains("led") || dn.contains("diode") ? "D" :
-                dn.contains("usb") || dn.contains("conn") || dn.contains("jack") ? "J" :
-                dn.contains("speaker") || dn.contains("spk") ? "SPK" :
-                dn.contains("switch") || dn.contains("button") ? "SW" :
-                dn.contains("camera") ? "CAM" : dn.contains("display") || dn.contains("oled") ? "OLED" :
-                dn.contains("battery") || dn.contains("lipo") ? "BAT" :
-                kind == .ic ? "U" : kind == .radio ? "RF" : kind == .sensor ? "SEN" : "P"
-            let usedRefs = Set(p.components.map(\.reference))
-            var n = 1
-            var ref = "\(prefix)\(n)"
-            while usedRefs.contains(ref) { n += 1; ref = "\(prefix)\(n)" }
-            // First free spot: scan a 2 mm grid for a rect that keeps
-            // 2 mm clearance from every top-side part and the board edge.
-            let topZ = p.pcbThicknessMm / 2
-            var spot: (x: Double, y: Double)? = nil
-            let step = 2.0
-            var gy = 4.0
-            while gy < p.pcbHeightMm - 4 && spot == nil {
-                var gx = 4.0
-                while gx < p.pcbWidthMm - 4 {
-                    let x0 = gx - w / 2, x1 = gx + w / 2
-                    let y0 = gy - h / 2, y1 = gy + h / 2
-                    var free = true
-                    for c in p.components where c.zMm >= 0 {
-                        let cx0 = c.xMm - c.widthMm / 2 - 2, cx1 = c.xMm + c.widthMm / 2 + 2
-                        let cy0 = c.yMm - c.heightMm / 2 - 2, cy1 = c.yMm + c.heightMm / 2 + 2
-                        if x0 < cx1 && x1 > cx0 && y0 < cy1 && y1 > cy0 { free = false; break }
-                    }
-                    if free { spot = (gx, gy); break }
-                    gx += step
-                }
-                gy += step
-            }
-            guard let s = spot else {
-                reply = "No free space on the board for \(desc) — try \"bigger board\" first."
-                chatMessages.append(ChatMessage(role: "assistant", text: reply))
-                return
-            }
-            let newComp = BOMItem(reference: ref, name: desc.capitalized,
-                                 partNumber: RealPartsCatalog.match(desc)?.mpn
-                                     ?? RealPartsCatalog.passiveMPN(name: desc)
-                                     ?? (pkg.isCatalogMatch && !pkg.marking.isEmpty ? pkg.marking : desc),
-                                 kind: kind, quantity: 1,
-                                 xMm: s.x, yMm: s.y, widthMm: w, heightMm: h,
-                                 value: "", layer: 0,
-                                 zMm: kind == .display ? -2.2 : 1.6)
-            p.components.append(newComp)
-            p = AIHardwareOrchestrator.postProcess(p)
-            p.id = UUID()
-            orchestrator.project = p
-            orchestrator.waveform = AIHardwareOrchestrator.runSimulation(p.spice)
-            reply = "Added \(ref) \(desc) — \(Int(w))×\(Int(h))mm at x\(Int(s.x)),y\(Int(s.y)), " +
-                    "\(kind == .display ? "bottom face" : "top"). It has no nets yet — tell me what it connects to."
+            reply = addComponent(desc)
         } else if t == "undo" || t == "revert" {
             reply = undoLast()
         } else if t.contains("simulate") || t.contains("sim at") ||
@@ -2170,6 +2087,114 @@ struct ContentView: View {
             return
         }
         chatMessages.append(ChatMessage(role: "assistant", text: reply))
+    }
+
+    /// Places a catalog-accurate component on the current board at the first
+    /// free position (2 mm grid scan, keepout + clearance respected), then
+    /// re-runs postProcess. Returns the reply text. Shared by the "add …"
+    /// chat command and element-intent prompts in the design box.
+    private func addComponent(_ desc: String) -> String {
+        guard var p = orchestrator.project else { return "Generate a device first." }
+        let dn = desc.lowercased()
+        let kind: ComponentKind =
+            dn.contains("display") || dn.contains("oled") || dn.contains("lcd") ? .display :
+            dn.contains("battery") || dn.contains("lipo") || dn.contains("18650") ? .battery :
+            dn.contains("usb") || dn.contains("connector") || dn.contains("jack") ||
+            dn.contains("header") ? .connector :
+            dn.contains("lora") || dn.contains("radio") || dn.contains("antenna") ||
+            dn.contains("wifi") || dn.contains("gps") ? .radio :
+            dn.contains("sensor") || dn.contains("bme") || dn.contains("imu") ? .sensor :
+            dn.contains("mcu") || dn.contains("esp") || dn.contains("chip") ||
+            dn.contains("ic ") || dn.contains("regulator") || dn.contains("charger") ||
+            dn.contains("amp") || dn.contains("pmic") ? .ic : .passive
+        let pkg = ComponentLibrary.spec(for: desc)
+        let custom = CustomPartsStore.shared.spec(for: desc)
+        let defaults: (w: Double, h: Double) = {
+            switch kind {
+            case .ic: return (7, 7); case .radio: return (16, 16)
+            case .sensor: return (3.5, 3.5); case .connector: return (9, 7.5)
+            case .display: return (27, 27); case .battery: return (20, 30)
+            case .passive: return (2, 1.2)
+            }
+        }()
+        let w = custom?.widthMM ?? (pkg.isCatalogMatch ? pkg.widthMM : defaults.w)
+        let h = custom?.heightMM ?? (pkg.isCatalogMatch ? pkg.lengthMM : defaults.h)
+        // Reference prefix from name keywords, else kind.
+        let prefix = dn.contains("cap") ? "C" : dn.contains("res") ? "R" :
+            dn.contains("ind") || dn.contains("coil") ? "L" :
+            dn.contains("led") || dn.contains("diode") ? "D" :
+            dn.contains("usb") || dn.contains("conn") || dn.contains("jack") ? "J" :
+            dn.contains("speaker") || dn.contains("spk") ? "SPK" :
+            dn.contains("switch") || dn.contains("button") ? "SW" :
+            dn.contains("camera") ? "CAM" : dn.contains("display") || dn.contains("oled") ? "OLED" :
+            dn.contains("battery") || dn.contains("lipo") ? "BAT" :
+            kind == .ic ? "U" : kind == .radio ? "RF" : kind == .sensor ? "SEN" : "P"
+        let usedRefs = Set(p.components.map(\.reference))
+        var n = 1
+        var ref = "\(prefix)\(n)"
+        while usedRefs.contains(ref) { n += 1; ref = "\(prefix)\(n)" }
+        // First free spot: scan a 2 mm grid for a rect that keeps
+        // 2 mm clearance from every top-side part and the board edge.
+        var spot: (x: Double, y: Double)? = nil
+        let step = 2.0
+        var gy = 4.0
+        while gy < p.pcbHeightMm - 4 && spot == nil {
+            var gx = 4.0
+            while gx < p.pcbWidthMm - 4 {
+                let x0 = gx - w / 2, x1 = gx + w / 2
+                let y0 = gy - h / 2, y1 = gy + h / 2
+                var free = true
+                for c in p.components where c.zMm >= 0 {
+                    let cx0 = c.xMm - c.widthMm / 2 - 2, cx1 = c.xMm + c.widthMm / 2 + 2
+                    let cy0 = c.yMm - c.heightMm / 2 - 2, cy1 = c.yMm + c.heightMm / 2 + 2
+                    if x0 < cx1 && x1 > cx0 && y0 < cy1 && y1 > cy0 { free = false; break }
+                }
+                if free { spot = (gx, gy); break }
+                gx += step
+            }
+            gy += step
+        }
+        guard let s = spot else {
+            return "No free space on the board for \(desc) — try \"bigger board\" first."
+        }
+        let newComp = BOMItem(reference: ref, name: desc.capitalized,
+                             partNumber: RealPartsCatalog.match(desc)?.mpn
+                                 ?? RealPartsCatalog.passiveMPN(name: desc)
+                                 ?? (pkg.isCatalogMatch && !pkg.marking.isEmpty ? pkg.marking : desc),
+                             kind: kind, quantity: 1,
+                             xMm: s.x, yMm: s.y, widthMm: w, heightMm: h,
+                             value: "", layer: 0,
+                             zMm: kind == .display ? -2.2 : 1.6)
+        p.components.append(newComp)
+        p = AIHardwareOrchestrator.postProcess(p)
+        p.id = UUID()
+        orchestrator.project = p
+        orchestrator.waveform = AIHardwareOrchestrator.runSimulation(p.spice)
+        return "Added \(ref) \(desc) — \(Int(w))×\(Int(h))mm at x\(Int(s.x)),y\(Int(s.y)), " +
+               "\(kind == .display ? "bottom face" : "top"). It has no nets yet — tell me what it connects to."
+    }
+
+    /// True when the design-box prompt asks for an element/component rather
+    /// than a whole device — e.g. "generate a temperature sensor", "make me
+    /// a gps module". Board/device words veto the match.
+    static func isElementPrompt(_ prompt: String) -> Bool {
+        let p = " " + prompt.lowercased() + " "
+        let elementWords = ["element", "component", "module", "part",
+                            "sensor", "chip", "transceiver", "antenna",
+                            "connector", "battery", "capacitor", "resistor",
+                            "inductor", "diode", "led", "motor", "camera",
+                            "gps", "display", "screen", "speaker",
+                            "microphone", "relay", "transformer", "crystal",
+                            "oscillator", "fuse", "switch", "button",
+                            "potentiometer", "encoder", "detector",
+                            "transducer", "actuator", "gauge", "meter",
+                            "regulator", "charger", "amplifier", "codec"]
+        let boardWords = ["board", "pcb", "device", "node", "gadget",
+                          "project", "system", "product", "shield",
+                          "prototype", "kit", "assembly", "wearable",
+                          "drone", "robot", "station", "controller", "hub"]
+        return elementWords.contains { p.contains(" " + $0 + " ") || p.contains(" " + $0) } &&
+               !boardWords.contains { p.contains(" " + $0) }
     }
 
     private static func firstDouble(in s: String) -> Double? {
@@ -2503,6 +2528,44 @@ struct ContentView: View {
     }
 
     private func generateWithDiff() {
+        // Element requests ("generate a temperature sensor", "make a gps
+        // module") are parts, not boards — don't rebuild the whole PCB.
+        // With a live design we place the part; without one we explain.
+        if Self.isElementPrompt(orchestrator.prompt) {
+            var desc = orchestrator.prompt
+            let verbs = ["generate", "design", "make", "create", "build",
+                         "new", "add", "i need", "i want", "please"]
+            var stripped = true
+            while stripped {
+                stripped = false
+                let dl = desc.lowercased()
+                for v in verbs where dl.hasPrefix(v + " ") {
+                    desc = String(desc.dropFirst(v.count))
+                        .trimmingCharacters(in: .whitespaces)
+                    stripped = true
+                }
+                if dl.hasPrefix("a ") || dl.hasPrefix("an ") || dl.hasPrefix("the ") {
+                    desc = String(desc.dropFirst(2))
+                        .trimmingCharacters(in: .whitespaces)
+                    stripped = true
+                }
+            }
+            desc = desc.trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
+            chatMessages.append(ChatMessage(role: "user", text: orchestrator.prompt))
+            if orchestrator.project != nil && !desc.isEmpty {
+                chatMessages.append(ChatMessage(role: "assistant",
+                                                text: addComponent(desc)))
+            } else {
+                chatMessages.append(ChatMessage(role: "assistant", text: """
+                    That's an element request, not a board — I won't rebuild the PCB for it.
+                    • With a design open: it was added as a component (or say "add \(desc.isEmpty ? "<part>" : desc)" in chat).
+                    • For a novel element: "invent \(desc.isEmpty ? "<description>" : desc)" gives a full engineering card.
+                    • For a device: describe the whole product (e.g. "esp32 weather station with display").
+                    """))
+            }
+            return
+        }
         let old = orchestrator.project
         orchestrator.generate()
         // Diff computed when new project lands via onChange below

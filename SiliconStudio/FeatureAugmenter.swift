@@ -57,6 +57,12 @@ enum FeatureAugmenter {
                 if addCamera(&p, ctx: &ctx) { added.append(label); pendingI2C = true }
             case "audio":
                 if addAudio(&p, ctx: &ctx) { added.append(label) }
+            case "ethernet":
+                if addEthernet(&p, ctx: &ctx) { added.append(label) }
+            case "motor/servo":
+                if addMotor(&p, ctx: &ctx, prompt: prompt) { added.append(label) }
+            case "sd card":
+                if addSDCard(&p, ctx: &ctx) { added.append(label) }
             case "battery":
                 if addBattery(&p) { added.append(label) }
             default:
@@ -439,6 +445,98 @@ enum FeatureAugmenter {
             }
         }
         addDecoupling(&p)
+        return ok
+    }
+
+    /// WIZnet W5500 Ethernet module on SPI (SCK/MOSI/MISO/SCS) + power.
+    static func addEthernet(_ p: inout HardwareProject, ctx: inout BusContext) -> Bool {
+        let ref = nextRef(p, prefix: "ETH")
+        let part = makePart(&p, ref: ref,
+                            name: "W5500 Ethernet Module", mpn: "W5500",
+                            kind: .ic, w: 20, h: 18)
+        var ok = connectPower(&p, part: part, vccPin: "VCC", gndPin: "GND")
+        if let sck = ctx.busPinReuse("SPI_SCK") ?? ctx.allocGPIO() {
+            addNet(&p, "SPI_SCK", ctx.mcuRef, sck, ref, "SCK", width: 0.2)
+            ok = true
+        }
+        if let mosi = ctx.busPinReuse("SPI_MOSI") ?? ctx.allocGPIO() {
+            addNet(&p, "SPI_MOSI", ctx.mcuRef, mosi, ref, "MOSI", width: 0.2)
+            ok = true
+        }
+        if let miso = ctx.busPinReuse("SPI_MISO") ?? ctx.allocGPIO() {
+            addNet(&p, "SPI_MISO", ref, "MISO", ctx.mcuRef, miso, width: 0.2)
+            ok = true
+        }
+        if let cs = ctx.allocGPIO() {
+            addNet(&p, "ETH_CS", ctx.mcuRef, cs, ref, "SCS", width: 0.2)
+        }
+        if let irq = ctx.allocGPIO() {
+            addNet(&p, "ETH_INT", ctx.mcuRef, irq, ref, "INT", width: 0.2)
+        }
+        addDecoupling(&p)
+        return ok
+    }
+
+    /// Motor/servo: SG90 for "servo" prompts, DRV8833 dual driver otherwise.
+    static func addMotor(_ p: inout HardwareProject, ctx: inout BusContext,
+                         prompt: String) -> Bool {
+        if prompt.lowercased().contains("servo") &&
+           !prompt.lowercased().contains("stepper") {
+            let ref = nextRef(p, prefix: "SV")
+            let part = makePart(&p, ref: ref,
+                                name: "SG90 Servo Motor", mpn: "SG90",
+                                kind: .ic, w: 12, h: 30)
+            var ok = connectPower(&p, part: part, vccPin: "VCC", gndPin: "GND")
+            if let sig = ctx.allocGPIO() {
+                addNet(&p, "SERVO_SIG", ctx.mcuRef, sig, ref, "SIG", width: 0.2)
+                ok = true
+            }
+            return ok
+        }
+        // DRV8833 dual H-bridge: logic on 3V3, motor supply on the
+        // battery/VBUS rail when one exists.
+        let ref = nextRef(p, prefix: "DRV")
+        let part = makePart(&p, ref: ref,
+                            name: "DRV8833 Dual Motor Driver", mpn: "DRV8833",
+                            kind: .ic, w: 17, h: 17)
+        let ok = connectPower(&p, part: part, vccPin: "VCC", gndPin: "GND")
+        if let vm = railEndpoint(p, names: ["VBAT", "VBUS_5V", "5V"]) {
+            addNet(&p, "VM_5V", part.reference, "VM", vm.ref, vm.pin,
+                   width: 0.5, power: true)
+        }
+        for (net, pin) in [("MOTOR_AIN1", "AIN1"), ("MOTOR_AIN2", "AIN2"),
+                           ("MOTOR_BIN1", "BIN1"), ("MOTOR_BIN2", "BIN2"),
+                           ("MOTOR_STBY", "STBY")] {
+            if let g = ctx.allocGPIO() {
+                addNet(&p, net, ctx.mcuRef, g, ref, pin, width: 0.2)
+            }
+        }
+        addDecoupling(&p)
+        return ok
+    }
+
+    /// Micro SD card module on SPI (SCK/MOSI/MISO/CS) + power.
+    static func addSDCard(_ p: inout HardwareProject, ctx: inout BusContext) -> Bool {
+        let ref = nextRef(p, prefix: "SD")
+        let part = makePart(&p, ref: ref,
+                            name: "Micro SD Card Module", mpn: "MICROSD-SPI",
+                            kind: .connector, w: 24, h: 32)
+        var ok = connectPower(&p, part: part, vccPin: "VDD", gndPin: "GND")
+        if let sck = ctx.busPinReuse("SPI_SCK") ?? ctx.allocGPIO() {
+            addNet(&p, "SPI_SCK", ctx.mcuRef, sck, ref, "SCK", width: 0.2)
+            ok = true
+        }
+        if let mosi = ctx.busPinReuse("SPI_MOSI") ?? ctx.allocGPIO() {
+            addNet(&p, "SPI_MOSI", ctx.mcuRef, mosi, ref, "MOSI", width: 0.2)
+            ok = true
+        }
+        if let miso = ctx.busPinReuse("SPI_MISO") ?? ctx.allocGPIO() {
+            addNet(&p, "SPI_MISO", ref, "MISO", ctx.mcuRef, miso, width: 0.2)
+            ok = true
+        }
+        if let cs = ctx.allocGPIO() {
+            addNet(&p, "SD_CS", ctx.mcuRef, cs, ref, "CS", width: 0.2)
+        }
         return ok
     }
 

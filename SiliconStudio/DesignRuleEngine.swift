@@ -216,6 +216,18 @@ enum DesignRuleEngine {
                 v.append(.init(severity: .warning, category: "PowerTree",
                                message: "USB-C present but no \(cc) net/pulldown", ref: nil))
             }
+            // Exposed D+/D- lines without ESD protection — the classic
+            // USB port killer (agni/better_erc style check).
+            let hasESD = p.components.contains {
+                let n = $0.name.lowercased()
+                return n.contains("esd") || n.contains("tvs") ||
+                       n.contains("usb emc") || n.contains("usb-lc") ||
+                       n.contains("usb lc") || n.contains("prtr")
+            }
+            if !hasESD {
+                v.append(.init(severity: .warning, category: "PowerTree",
+                               message: "USB D+/D- exposed without ESD protection", ref: nil))
+            }
         }
         let hasI2C = p.nets.contains {
             $0.name.localizedCaseInsensitiveContains("I2C")

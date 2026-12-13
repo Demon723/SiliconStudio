@@ -442,6 +442,17 @@ enum PinDatabase {
             ("SCL", .signal), ("SDA", .signal),
             ("IN", .signal), ("OUT", .signal),
         ])),
+        // SD-mode SPI pinout (SCK/MOSI/MISO/CS naming).
+        (["sd card", "microsd", "micro sd", "sdio", "tf card"], out([
+            ("VDD", .power), ("GND", .ground),
+            ("SCK", .signal), ("MOSI", .signal), ("MISO", .signal),
+            ("CS", .signal),
+        ])),
+        (["mcp2551", "tja1050", "tja1042", "tja1051", "sn65hvd", "can transceiver"], out([
+            ("VCC", .power), ("GND", .ground),
+            ("TXD", .signal), ("RXD", .signal), ("VREF", .signal),
+            ("CANH", .signal), ("CANL", .signal),
+        ])),
 
         // --- Power / interface ---
         (["lm2596", "mp1584", "xl4015", "xl4005", "buck", "step-down"], out([

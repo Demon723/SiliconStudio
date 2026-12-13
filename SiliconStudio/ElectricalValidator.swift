@@ -120,6 +120,55 @@ enum ElectricalValidator {
                     message: "\(net.name): no \(expected.rawValue) pin among declared endpoints"))
             }
         }
+
+        // 4) Rail-voltage consistency: a power pin whose name declares an
+        //    explicit voltage (3V3, 5V, 1V8…) sitting on a rail whose name
+        //    declares a different voltage is a real miswire — e.g. a 3.3V
+        //    sensor pin landed on the 5V VBUS rail. Only fires when BOTH
+        //    sides carry an explicit voltage token; VDD/VIN/VOUT pins are
+        //    rail-agnostic and skipped.
+        for net in p.nets {
+            guard expectedClass(net) == .power,
+                  let netV = Self.voltageHint(net.name) else { continue }
+            for (ref, pinName) in [(net.nodes.first, net.fromPin),
+                                   (net.nodes.count > 1 ? net.nodes[1] : nil, net.toPin)] {
+                guard let ref, let pinName, let comp = byRef[ref],
+                      let pinout = PinDatabase.pinout(forName: comp.name,
+                                                      mpn: comp.partNumber),
+                      let pin = pinout.pin(named: pinName),
+                      pin.cls == .power,
+                      let pinV = Self.voltageHint(pin.name),
+                      abs(pinV - netV) > 0.25 else { continue }
+                issues.append(.init(domain: .electrical, level: .warning,
+                    message: "\(net.name): \(ref).\(pin.name) is a \(Self.fmtV(pinV))V pin on a \(Self.fmtV(netV))V rail"))
+            }
+        }
         return issues
+    }
+
+    /// Explicit voltage in volts from names like "VDD_3V3" (→3.3),
+    /// "VBUS_5V" (→5), "VBAT_3V7" (→3.7), "1V8" (→1.8). Returns nil when
+    /// no voltage token exists — callers treat nil as "unknown", never
+    /// as a mismatch.
+    static func voltageHint(_ s: String) -> Double? {
+        let n = s.lowercased()
+        // NvM / Nv notation: "3v3"→3.3, "5v"→5, "12v"→12, "1v8"→1.8.
+        if let re = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?)[vV](\d)?"#),
+           let m = re.firstMatch(in: n, range: NSRange(n.startIndex..., in: n)),
+           let r1 = Range(m.range(at: 1), in: n) {
+            var v = Double(n[r1]) ?? 0
+            if m.range(at: 2).location != NSNotFound,
+               let r2 = Range(m.range(at: 2), in: n) {
+                v += (Double(String(n[r2])) ?? 0) / 10
+            }
+            if v > 0 { return v }
+        }
+        // Keyword rails without digits.
+        if n.contains("vbus") { return 5 }
+        return nil
+    }
+
+    static func fmtV(_ v: Double) -> String {
+        v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
     }
 }

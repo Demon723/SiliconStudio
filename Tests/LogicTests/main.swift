@@ -1038,6 +1038,68 @@ do {
     check(p3.components.count == before, "no-op when no gaps")
 }
 
+// ---------- Rail-voltage consistency + ESD ----------
+section("Rail-voltage + ESD checks")
+do {
+    // 3V3 pin deliberately on the 5V rail → warning.
+    var p = baseProject()
+    p.nets.append(ElectricalNet(name: "VBUS_5V", nodes: ["U1", "U2"],
+                                routePoints: [], traceWidthMm: 0.4,
+                                isPowerRail: true, fromPin: "3V3", toPin: "VCC"))
+    let issues = ElectricalValidator.validate(p)
+    check(issues.contains {
+        $0.level == .warning && $0.message.contains("3.3V pin on a 5V rail")
+    }, "3V3 pin on 5V rail flagged")
+    // Same pin on matching rail → no warning.
+    var p2 = baseProject()
+    p2.nets.append(ElectricalNet(name: "VDD_3V3", nodes: ["U1", "U2"],
+                                 routePoints: [], traceWidthMm: 0.4,
+                                 isPowerRail: true, fromPin: "3V3", toPin: "VCC"))
+    check(!ElectricalValidator.validate(p2).contains {
+        $0.message.contains("pin on a")
+    }, "matching rail voltage → no warning")
+    // voltageHint parsing
+    check(ElectricalValidator.voltageHint("VDD_3V3") == 3.3, "3V3→3.3")
+    check(ElectricalValidator.voltageHint("VBUS_5V") == 5, "5V→5")
+    check(ElectricalValidator.voltageHint("VBAT_3V7") == 3.7, "3V7→3.7")
+    check(ElectricalValidator.voltageHint("GND") == nil, "GND→nil")
+    // USB without ESD → PowerTree warning; with ESD part → none.
+    let usbWarn = DesignRuleEngine.check(baseProject()).contains {
+        $0.category == "PowerTree" && $0.message.contains("ESD")
+    }
+    check(usbWarn, "USB-C without ESD protection warns")
+    var p3 = baseProject()
+    let esd = bom("ESD1", "USBLC6-2SC6 ESD Protection", .ic, 20, 20, 2, 1)
+    p3.components.append(esd)
+    check(!DesignRuleEngine.check(p3).contains {
+        $0.category == "PowerTree" && $0.message.contains("ESD")
+    }, "ESD part silences warning")
+}
+
+// ---------- New feature domains (ethernet/motor/sd) ----------
+section("FeatureAugmenter round 2")
+do {
+    var p = baseProject()
+    let prompt = "esp32 weather station with ethernet, motor and sd card"
+    let added = FeatureAugmenter.augment(&p, prompt: prompt)
+    check(added.contains("ethernet"), "ethernet added")
+    check(added.contains("motor/servo"), "motor added")
+    check(added.contains("sd card"), "sd card added")
+    check(p.components.contains { $0.name.contains("W5500") }, "W5500 present")
+    check(p.components.contains { $0.name.contains("DRV8833") }, "DRV8833 present")
+    check(p.components.contains { $0.name.contains("SD Card") }, "SD module present")
+    let q = AIHardwareOrchestrator.postProcess(p, skipDRC: true)
+    check(ElectricalValidator.validate(q).filter { $0.level == .error }.isEmpty,
+          "round-2 augmented design electrically clean")
+    check(AIHardwareOrchestrator.featureGaps(prompt: prompt, project: q).isEmpty,
+          "round-2 gaps all closed")
+    // Servo prompt picks SG90, not the motor driver.
+    var p2 = baseProject()
+    _ = FeatureAugmenter.augment(&p2, prompt: "robot arm with servo")
+    check(p2.components.contains { $0.name.contains("SG90") }, "servo → SG90")
+    check(!p2.components.contains { $0.name.contains("DRV8833") }, "no motor driver for servo")
+}
+
 // ---------- PinDatabase expansion ----------
 section("PinDatabase expansion")
 do {

@@ -1110,6 +1110,15 @@ final class AIHardwareOrchestrator: ObservableObject {
                                 "accelerator", "coprocessor", "edge ai"],
              has(["npu", "coral", "h7", "tpu", "vector", "nvidia"])
                  || names.contains("esp32-s3")),
+            ("ethernet", ["ethernet", "w5500", "enc28", "lan port", "rj45", "wired net"],
+             has(["ethernet", "w5500", "enc28", "rtl8111", "lan"])),
+            ("motor/servo", ["motor", "stepper", "servo", "actuator", "brushed", "gear motor"],
+             has(["motor", "stepper", "a4988", "drv8825", "drv8833", "tb6612",
+                  "uln2003", "servo", "sg90"])),
+            ("sd card", ["sd card", "micro sd", "microsd", "sdio", "tf card"],
+             has(["sd card", "microsd", "micro sd", "sdio", "tf card"])),
+            ("can bus", ["can bus", "canbus", "obd", "mcp2551", "tja1050", "sn65hvd"],
+             has(["mcp2551", "tja1050", "tja1042", "sn65hvd", "can transceiver", "obd"])),
         ]
         var gaps: [String] = []
         for (label, triggers, satisfied) in checks where !satisfied {

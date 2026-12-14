@@ -121,3 +121,169 @@ verified (per ground rule 6).
 **Rationale.** Conservative default; open questions logged in
 `REPO-DISPOSITION.md` for v1.4 re-verification if any become
 load-bearing.
+
+---
+
+# v1.4 decisions — Evidence-Gated Intelligence & Element Engineering
+
+## D-2026-01 — Agent roster: 8 specialists, propose-only, supervisor-routed
+
+**Context.** Single-loop orchestrator has no plan, no per-agent context
+budget, no recovery policy. Sources: AnalogAgent (Sidecar), HPE/NC State
+flow + Siemens Fuse + Synopsys AgentEngineer (Reference — light coupling,
+context saturation), AaLLM (Reference — tri-agent loop).
+
+**Options.** (a) keep single loop + add memory; (b) free-form agent
+messaging; (c) supervisor + typed specialists with budgets.
+
+**Choice.** (c) — 8 workers (requirements, constraints, placement,
+routing, verification, datasheet, synthesis, critic) emitting
+`AgentMessage` only to the supervisor; per-agent token ceilings;
+retry→degrade→abort recovery.
+
+**Rationale.** Light coupling (supervisor↔workers only) makes the
+routing invariant statically checkable (AC-A2.2) and prevents the
+worker-to-worker call graph that makes multi-agent systems unbounded.
+Context ceilings + handoff/compaction directly address the
+context-saturation failure mode seen in long-horizon agent products.
+
+## D-2026-02 — Memory kinds & decay: 5 kinds, evidence-required writes, quarantine not delete
+
+**Context.** Flat `SilliMemory.facts` has no provenance, no failure
+retention, no invalidation. Sources: StateTune (Reference — typed
+memory + poisoning tests), Self-Improvement Memory (Reference — retain
+failures), icarus-memory-infra (Linkable — schema).
+
+**Options.** (a) vector-store memory; (b) append-only log; (c) typed
+entries with evidence gate + decay + quarantine.
+
+**Choice.** (c) — `MemoryEntry` with kind/scope/evidence/confidence/
+outcome/decay; writes without provenance rejected; contradictions
+quarantined (never deleted).
+
+**Rationale.** Evidence-gated writes make retrieval trustworthy by
+construction; quarantine preserves audit trail while preventing
+poisoned facts from being silently trusted — the StateTune poisoning
+test maps directly to AC-A1.5. Decay prevents stale facts from
+out-ranking fresh evidence.
+
+## D-2026-03 — KG schema: append-only facts + graphVersion, PinDatabase as cache
+
+**Context.** Pin data is a flat ~65-family table with no provenance, no
+limits/motifs/isolation, no versioning. Sources: PCBSchemaGen/PCBgen/
+Open_Forge (Reference — schema + provenance-per-fact + isomorphism).
+
+**Options.** (a) extend PinDatabase columns; (b) separate graph DB;
+(c) append-only fact store with tombstones + version counter, PinDatabase
+becomes read-through cache.
+
+**Choice.** (c) — `KGFact` with subject/predicate/object/provenance/
+confidence/validFrom/validTo + `graphVersion`; PinDatabase API
+unchanged for v1.2 callers.
+
+**Rationale.** Append-only + tombstones gives invalidation (§T2) a
+substrate without rewriting history; keeping PinDatabase as a cache
+preserves backwards compatibility (invariant 8) while making the KG the
+sole retrieval source for verifier/constraints (AC-A3.x).
+
+## D-2026-04 — Semantic verifier: deterministic subgraph-match mandatory, LLM consensus augment-only
+
+**Context.** Structural DRC can't catch "RESET pin floating" or "I2C
+without pull-up". Sources: DRCY (Reference — pin-by-pin consensus),
+PCBSchemaGen (Reference — isomorphism).
+
+**Options.** (a) LLM-only verification; (b) deterministic-only; (c)
+deterministic mandatory + LLM augment that can't clear failures.
+
+**Choice.** (c) — mode 1 (offline, motif subgraph matching) is the
+pass/fail source; mode 2 (online, N≥3 LLM consensus) can only add
+findings or downgrade confidence.
+
+**Rationale.** "LLM reasons; engines decide" (invariant 3) — an LLM
+verifier that can clear deterministic failures would violate the
+boundary. Offline floor is mandatory per ground rules; augment-only
+LLM mode gets consensus benefits without trust risk.
+
+## D-2026-05 — Loop budgets: 4 iterations / 12 sim calls / 120s defaults
+
+**Context.** AaLLM pattern needs a simulation-call budget; oracles are
+expensive (ngspice runs, SPICE sims). Source: AaLLM (Reference).
+
+**Options.** (a) fixed iteration count; (b) time-only; (c) triple
+budget (iterations + sim calls + wall-clock) in versioned policy.
+
+**Choice.** (c) — `loop-policy.json` versioned defaults; oracle calls
+count against sim budget shared with element synthesis.
+
+**Rationale.** Sim calls are the scarcest resource (each may spawn
+ngspice); bounding them prevents cost runaway while iteration+wall-clock
+bounds guarantee termination (AC-A5.1). Versioned policy makes budget
+changes auditable.
+
+## D-2026-06 — Auto-accept: off by default, per-class, confirmation-recorded, evidence-citing, invalidation-revoked
+
+**Context.** "No silent trust" requires auto-accept to be explicit,
+bounded, and revocable. Sources: StateTune (Reference), Synopsys
+AgentEngineer (Reference).
+
+**Options.** (a) no auto-accept ever; (b) global toggle; (c) per-class
+policy with confirmation + chain citation + invalidation revocation.
+
+**Choice.** (c) — `AutoAcceptPolicy` per element class, off by default,
+enable requires recorded confirmation, decisions cite `decidedBy:
+"policy:<class>"` + evidence chain, §T2 invalidation reverts to review.
+
+**Rationale.** Per-class granularity matches real risk differences
+(template-synthesized analog blocks vs. EM-unverified passives);
+invalidation revocation prevents auto-accept from outliving its
+evidence — the core of "no silent trust."
+
+## D-2026-07 — Invalidation: dependency-graph propagation, one-cycle staleness, export-blocked
+
+**Context.** Upstream evidence changes (datasheet re-ingest, KG bump,
+constraint edit, oracle version change) must stale dependent approvals.
+Source: Werkon (Reference — invalidation propagation).
+
+**Options.** (a) manual re-review only; (b) timestamp-based expiry;
+(c) explicit `EvidenceDep` graph + trigger walk + staleness records.
+
+**Choice.** (c) — deps recorded at acceptance; triggers walk the graph;
+stale approvals blocked from export; re-review clears with new chain.
+
+**Rationale.** Timestamp expiry can't distinguish "evidence changed"
+from "time passed"; the dep graph pinpoints exactly which approvals a
+specific change affects — minimal re-review scope, auditable
+`staleReason`/`staleSince`.
+
+## D-2026-08 — Element taxonomy & acceptance contracts: carried from v1.3 unchanged
+
+**Choice.** `analog-block` / `passive` / `rf-structure` / `device`
+classes, trust ladder, per-class contracts — unchanged from v1.3 §E7.
+v1.4 adds evidence-chain + auto-accept-policy requirements on top.
+
+**Rationale.** v1.3 contracts are settled; v1.4 integrates them into the
+new architecture rather than reopening (invariant 9).
+
+## D-2026-09 — Synthesis backend abstraction: unchanged; sidecar list extended
+
+**Choice.** `SynthesisBroker` backend registry pattern kept; v1.4 adds
+EEschematic (schematic ingestion) and AnalogAgent (analog worker) as
+optional sidecars — both MIT-verified. Template-local remains the
+offline floor for `analog-block`; `passive`/`rf-structure` remain
+contract-only until an EM oracle exists.
+
+**Rationale.** Disposition table governs; permissive licenses verified
+via GitHub API; absence degrades gracefully (tested first-class state).
+
+## D-2026-10 — Specification order: memory+KG → verifier+loop → supervisor → Part 2 → Part 3
+
+**Choice.** §A1/§A3 specified before §A4/§A5; §A2 wraps all; §T1–T3
+after Part 1; E1–E8 last.
+
+**Rationale.** The verifier consumes KG facts; the loop schedules
+verifier+engine calls; the supervisor routes to workers that need
+memory+KG contracts defined; evidence/invalidation/policy are defined
+over the artifacts all prior parts produce; element engineering depends
+on the oracle + acceptance contract + loop budget. Specifying generators
+before their acceptance path would produce candidates with no legal
+route to `Accepted` — same argument as v1.3's E7-first ordering.

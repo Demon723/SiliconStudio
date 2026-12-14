@@ -329,7 +329,7 @@ final class AIHardwareOrchestrator: ObservableObject {
             return try await requestSpecViaDevin(prompt: prompt)
         }
         let system = Self.architectSystemPrompt
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model,
             "messages": [
                 ["role": "system", "content": system],
@@ -338,6 +338,13 @@ final class AIHardwareOrchestrator: ObservableObject {
             "response_format": ["type": "json_object"],
             "temperature": 0.2
         ]
+        // Reasoning models (Qwen3.x etc.) spend the whole token budget on
+        // hidden thinking and return content=nil — disable thinking for
+        // structured spec output. mlx-lm-specific field; other backends
+        // never see it.
+        if endpoint.hasPrefix("mlx://") {
+            body["chat_template_kwargs"] = ["enable_thinking": false]
+        }
         let url = try await resolvedChatURL()
         guard let payload = try? JSONSerialization.data(withJSONObject: body) else {
             throw URLError(.badURL)
@@ -530,7 +537,7 @@ final class AIHardwareOrchestrator: ObservableObject {
         if endpoint.hasPrefix("devin://") {
             return try await runDevinCLI(system + "\n\n" + user)
         }
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model,
             "messages": [
                 ["role": "system", "content": system],
@@ -538,6 +545,9 @@ final class AIHardwareOrchestrator: ObservableObject {
             ],
             "temperature": 0.4
         ]
+        if endpoint.hasPrefix("mlx://") {
+            body["chat_template_kwargs"] = ["enable_thinking": false]
+        }
         let url = try await resolvedChatURL()
         guard let payload = try? JSONSerialization.data(withJSONObject: body) else {
             throw URLError(.badURL)

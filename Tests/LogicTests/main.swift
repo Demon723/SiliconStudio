@@ -769,6 +769,54 @@ await MainActor.run {
     }
 }
 
+// ---------- Element intent + offline discovery ----------
+section("Element intent + discovery")
+do {
+    // isElementPrompt: element requests vs board/device requests.
+    check(AIHardwareOrchestrator.isElementPrompt("generate a temperature sensor"),
+          "element prompt detected")
+    check(AIHardwareOrchestrator.isElementPrompt("make me a gps module"),
+          "gps module is element")
+    check(!AIHardwareOrchestrator.isElementPrompt(
+        "esp32 weather station with display and lora"),
+          "device prompt not element (station+display)")
+    check(!AIHardwareOrchestrator.isElementPrompt(
+        "design a sensor board with i2c"),
+          "board word vetoes element")
+    check(!AIHardwareOrchestrator.isElementPrompt(
+        "pocket mesh lora sensor node"),
+          "node vetoes element")
+    check(AIHardwareOrchestrator.isElementPrompt("add a 100nF capacitor"),
+          "capacitor is element")
+
+    // discover(): multi-term ranked search over the catalog.
+    let esp = RealPartsCatalog.discover("esp32 camera")
+    check(!esp.isEmpty, "discover esp32 camera → hits")
+    check(esp.allSatisfy { $0.score >= 1 }, "all hits scored")
+    // Higher score ranks first.
+    check(esp.first!.score >= esp.last!.score, "ranked by score desc")
+    // Determinism.
+    check(RealPartsCatalog.discover("esp32 camera").map(\.part.mpn) ==
+          esp.map(\.part.mpn), "discover deterministic")
+    // Single term behaves like search.
+    check(!RealPartsCatalog.discover("esp32").isEmpty, "discover esp32 hits")
+    // No-match query → empty (caller prints no-result string).
+    check(RealPartsCatalog.discover("zzzzqqq").isEmpty,
+          "discover no-match → empty")
+    // Empty/short terms filtered.
+    check(RealPartsCatalog.discover("a").isEmpty,
+          "single-char term filtered")
+    // Custom parts participate and win ties.
+    CustomPartsStore.shared.add(CustomPart(
+        name: "test element", mpn: "TEST-EL-1", manufacturer: "TestCo",
+        widthMM: 5, heightMM: 5, kind: "sensor",
+        keys: ["test element", "testel"]))
+    let customHits = RealPartsCatalog.discover("test element")
+    check(customHits.first?.custom == true && customHits.first?.part.mpn == "TEST-EL-1",
+          "custom part discovered first")
+    CustomPartsStore.shared.remove(matching: "TEST-EL-1")
+}
+
 // ---------- ElectricalValidator: pin-level checks ----------
 section("ElectricalValidator")
 do {

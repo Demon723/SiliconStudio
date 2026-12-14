@@ -1131,6 +1131,43 @@ enum RealPartsCatalog {
         }
         return out
     }
+
+    /// Offline element discovery (E1-lite): multi-term AND-scored search
+    /// over built-in catalog + custom parts. Each query term must hit at
+    /// least one key/MPN/manufacturer; score = terms matched. Deterministic:
+    /// ties break on MPN. Custom parts rank above built-ins on equal score.
+    static func discover(_ query: String)
+        -> [(part: RealPart, custom: Bool, score: Int, keys: [String])] {
+        let terms = query.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init).filter { $0.count > 1 }
+        guard !terms.isEmpty else { return [] }
+        var best: [String: (part: RealPart, custom: Bool, score: Int,
+                             keys: [String])] = [:]
+        func consider(_ part: RealPart, _ custom: Bool, _ keys: [String]) {
+            let haystacks = keys + [part.mpn.lowercased(),
+                                    part.manufacturer.lowercased()]
+            var score = 0
+            for term in terms where haystacks.contains(where: {
+                $0.contains(term) }) { score += 1 }
+            guard score > 0 else { return }   // ≥1 term must hit; more = better
+            let cur = best[part.mpn]
+            if cur == nil || score > cur!.score ||
+               (score == cur!.score && custom && !cur!.custom) {
+                best[part.mpn] = (part, custom, score, keys)
+            }
+        }
+        for e in table + extensionTable + megaTable {
+            consider(e.part, false, e.keys)
+        }
+        for c in CustomPartsStore.shared.parts {
+            consider(RealPart(mpn: c.mpn, manufacturer: c.manufacturer),
+                     true, [c.name.lowercased()] + c.keys)
+        }
+        return best.values.sorted {
+            $0.score != $1.score ? $0.score > $1.score : $0.part.mpn < $1.part.mpn
+        }
+    }
 }
 
 // MARK: - Custom user-defined parts

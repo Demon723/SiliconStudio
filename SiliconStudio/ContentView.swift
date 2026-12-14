@@ -1725,7 +1725,14 @@ struct ContentView: View {
             } else {
                 reply = "Generate a device first."
             }
-        } else if t.contains("bom") || t.contains("parts") || t.contains("component") {
+        } else if (t.contains("bom") || t.contains("parts") || t.contains("component")) &&
+                  // Mutation verbs must win over the BOM query — otherwise
+                  // "add component" / "move the component" / "remove parts"
+                  // get answered with the BOM instead of acting.
+                  !(t.hasPrefix("add ") || t.hasPrefix("move ") ||
+                    t.hasPrefix("rotate ") || t.hasPrefix("place ") ||
+                    t.hasPrefix("remove ") || t.hasPrefix("delete ") ||
+                    t.hasPrefix("drop ") || t.hasPrefix("nudge ")) {
             if let p = orchestrator.project {
                 reply = "BOM: \(p.components.map { "\($0.reference) \($0.name)" }.joined(separator: "; "))."
             } else {
@@ -2001,9 +2008,52 @@ struct ContentView: View {
             } else {
                 reply = "Generate a device first."
             }
+        } else if t.hasPrefix("discover ") {
+            // E1-lite offline element discovery: ranked catalog search.
+            // No hits → point at "invent" for novel-element research.
+            let q = String(t.dropFirst(9))
+                .trimmingCharacters(in: .whitespaces)
+            let hits = RealPartsCatalog.discover(q)
+            if hits.isEmpty {
+                reply = "No elements match \"\(q)\". Try: discover all — " +
+                        "or \"invent \(q)\" for novel-element research."
+            } else {
+                let lines = hits.prefix(8).map {
+                    "\($0.part.mpn) — \($0.part.manufacturer)" +
+                    ($0.custom ? " (custom)" : "")
+                }
+                reply = "Discovered \(hits.count) element(s) for \"\(q)\":\n" +
+                        lines.joined(separator: "\n") +
+                        "\nUse one with: add <description> or use element <name>."
+            }
+        } else if t.hasPrefix("use element ") || t.hasPrefix("place element ") {
+            // Element placement: same machinery as "add <part>" — the
+            // element name resolves through the catalog/custom stores.
+            let drop = t.hasPrefix("use element ") ? 12 : 14
+            let desc = String(t.dropFirst(drop))
+                .trimmingCharacters(in: .whitespaces)
+            reply = desc.isEmpty
+                ? "Use which element? e.g. \"use element BME280 temperature sensor\"."
+                : addComponent(desc)
+        } else if t == "elements" || t.hasPrefix("elements ") {
+            // Element library listing: user's custom parts + catalog stats.
+            let customs = CustomPartsStore.shared.parts
+            let filter = t.count > 9 ? String(t.dropFirst(9))
+                .trimmingCharacters(in: .whitespaces).lowercased() : ""
+            let shown = customs.filter {
+                filter.isEmpty || $0.name.lowercased().contains(filter) ||
+                $0.keys.contains { $0.contains(filter) }
+            }
+            reply = shown.isEmpty
+                ? (customs.isEmpty
+                   ? "Element library is empty — register parts with \"new part <name> | <MPN> | <mfr> | <w>x<l>\" or discover catalog parts."
+                   : "No custom elements match \"\(filter)\" (\(customs.count) registered).")
+                : "Elements (\(shown.count) of \(customs.count)):\n" +
+                  shown.map { "• \($0.name) — \($0.mpn) (\($0.manufacturer))" }
+                    .joined(separator: "\n")
         } else if t.hasPrefix("invent ") || t.hasPrefix("design element") ||
                   t.hasPrefix("new element") || t.hasPrefix("new material") ||
-                  t.hasPrefix("synthesize ") || t.hasPrefix("discover ") {
+                  t.hasPrefix("synthesize ") {
             // Novel-element discovery: LLM produces a structured card —
             // physics, parameters, SPICE subckt, geometry, AFE, fab path.
             let prefixes = ["invent ", "synthesize ", "discover ",
@@ -2078,6 +2128,9 @@ struct ContentView: View {
                      new part <name> | <MPN> | <manufacturer> | <w>x<l>
             Invent: invent <description> · design element <desc> ·
                     new material <desc> — novel-element research card
+            Elements: discover <query> (offline catalog search) · elements
+                      · use element <name> (place on board) · synthesize <class>
+                      for <spec> (research card — candidates are v1.3)
             Sim: simulate at <volts> · explain <net> · bom
             File: export gerbers · firmware · undo
             Anything else — just ask me; I answer with the live design context.
@@ -2175,26 +2228,10 @@ struct ContentView: View {
     }
 
     /// True when the design-box prompt asks for an element/component rather
-    /// than a whole device — e.g. "generate a temperature sensor", "make me
-    /// a gps module". Board/device words veto the match.
+    /// than a whole device. Delegates to the orchestrator so the logic
+    /// suite can test the same predicate the UI uses.
     static func isElementPrompt(_ prompt: String) -> Bool {
-        let p = " " + prompt.lowercased() + " "
-        let elementWords = ["element", "component", "module", "part",
-                            "sensor", "chip", "transceiver", "antenna",
-                            "connector", "battery", "capacitor", "resistor",
-                            "inductor", "diode", "led", "motor", "camera",
-                            "gps", "display", "screen", "speaker",
-                            "microphone", "relay", "transformer", "crystal",
-                            "oscillator", "fuse", "switch", "button",
-                            "potentiometer", "encoder", "detector",
-                            "transducer", "actuator", "gauge", "meter",
-                            "regulator", "charger", "amplifier", "codec"]
-        let boardWords = ["board", "pcb", "device", "node", "gadget",
-                          "project", "system", "product", "shield",
-                          "prototype", "kit", "assembly", "wearable",
-                          "drone", "robot", "station", "controller", "hub"]
-        return elementWords.contains { p.contains(" " + $0 + " ") || p.contains(" " + $0) } &&
-               !boardWords.contains { p.contains(" " + $0) }
+        AIHardwareOrchestrator.isElementPrompt(prompt)
     }
 
     private static func firstDouble(in s: String) -> Double? {
@@ -2559,7 +2596,7 @@ struct ContentView: View {
             } else {
                 chatMessages.append(ChatMessage(role: "assistant", text: """
                     That's an element request, not a board — I won't rebuild the PCB for it.
-                    • With a design open: it was added as a component (or say "add \(desc.isEmpty ? "<part>" : desc)" in chat).
+                    • Generate a board first, then say "add \(desc.isEmpty ? "<part>" : desc)" or "use element \(desc.isEmpty ? "<name>" : desc)" in chat to place it.
                     • For a novel element: "invent \(desc.isEmpty ? "<description>" : desc)" gives a full engineering card.
                     • For a device: describe the whole product (e.g. "esp32 weather station with display").
                     """))

@@ -688,6 +688,31 @@ final class AIHardwareOrchestrator: ObservableObject {
         return String(format: "%.4g", raw * 1e12) + "p"
     }
 
+    /// True when a design-box prompt asks for an element/component rather
+    /// than a whole device — e.g. "generate a temperature sensor", "make me
+    /// a gps module". Board/device words veto the match. Deterministic and
+    /// UI-free so the logic suite can test it.
+    static func isElementPrompt(_ prompt: String) -> Bool {
+        let p = " " + prompt.lowercased() + " "
+        let elementWords = ["element", "component", "module", "part",
+                            "sensor", "chip", "transceiver", "antenna",
+                            "connector", "battery", "capacitor", "resistor",
+                            "inductor", "diode", "led", "motor", "camera",
+                            "gps", "display", "screen", "speaker",
+                            "microphone", "relay", "transformer", "crystal",
+                            "oscillator", "fuse", "switch", "button",
+                            "potentiometer", "encoder", "detector",
+                            "transducer", "actuator", "gauge", "meter",
+                            "regulator", "charger", "amplifier", "codec"]
+        let boardWords = ["board", "pcb", "device", "node", "gadget",
+                          "project", "system", "product", "shield",
+                          "prototype", "kit", "assembly", "wearable",
+                          "drone", "robot", "station", "controller", "hub"]
+        return elementWords.contains { w in
+            p.contains(" " + w + " ") || p.contains(" " + w)
+        } && !boardWords.contains { p.contains(" " + $0) }
+    }
+
     /// Datasheet pin names per MCU family, used for synthesizer net
     /// endpoints so every declared connection lands on a real pin.
     private static func mcuPins(for name: String)

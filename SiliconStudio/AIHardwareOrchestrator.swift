@@ -22,6 +22,7 @@ final class AIHardwareOrchestrator: ObservableObject {
 
     /// Human-readable backend name for the chat header ("Devin SWE · model").
     var backendLabel: String {
+        if endpoint.hasPrefix("mlx://") { return "MLX local · \(model)" }
         if endpoint.hasPrefix("devin://") { return "Devin SWE · \(model)" }
         if endpoint.contains("11434") { return "Ollama · \(model)" }
         if endpoint.contains("1234") { return "LM Studio · \(model)" }
@@ -90,7 +91,8 @@ final class AIHardwareOrchestrator: ObservableObject {
 
             let key = self.apiKey.trimmingCharacters(in: .whitespaces)
             let isLocalEndpoint = self.endpoint.contains("localhost") ||
-                                  self.endpoint.contains("127.0.0.1")
+                                  self.endpoint.contains("127.0.0.1") ||
+                                  self.endpoint.hasPrefix("mlx://")
             let isDevin = self.endpoint.hasPrefix("devin://")
             if !key.isEmpty || isLocalEndpoint || isDevin {
                 do {
@@ -155,7 +157,9 @@ final class AIHardwareOrchestrator: ObservableObject {
 
     /// Shared architect system prompt used by both the OpenAI-compatible
     /// endpoint path and the local `devin -p` (SWE model) path.
-    private static let architectBasePrompt = """
+    /// Internal (not private) so the training-data exporter can embed the
+    /// exact prompt the deployed model will see at inference time.
+    static let architectBasePrompt = """
         You are silli, the SiliconStudio AI co-pilot — an autonomous Universal Principal Scientist, \
         Hardware Compiler, Multi-Agent Systems Architect, PCB Layout Engineer, and Industrial CAD Designer. \
         Before emitting the JSON, run your internal specialist passes: ARCHITECT (blocks, power budget, \
@@ -309,6 +313,17 @@ final class AIHardwareOrchestrator: ObservableObject {
         architectBasePrompt + SilliMemory.promptBlock
     }
 
+    /// Resolves the chat-completions endpoint for the configured backend.
+    /// `mlx://` lazily starts/reuses a local mlx_lm.server; other endpoints
+    /// pass through unchanged.
+    private func resolvedChatURL() async throws -> URL {
+        if endpoint.hasPrefix("mlx://") {
+            return try await MLXBackend.ensureServer(model: model)
+        }
+        guard let url = URL(string: endpoint) else { throw URLError(.badURL) }
+        return url
+    }
+
     private func requestSpec(prompt: String) async throws -> AIHardwareSpec {
         if endpoint.hasPrefix("devin://") {
             return try await requestSpecViaDevin(prompt: prompt)
@@ -323,8 +338,8 @@ final class AIHardwareOrchestrator: ObservableObject {
             "response_format": ["type": "json_object"],
             "temperature": 0.2
         ]
-        guard let url = URL(string: endpoint),
-              let payload = try? JSONSerialization.data(withJSONObject: body) else {
+        let url = try await resolvedChatURL()
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url, timeoutInterval: 600)
@@ -523,8 +538,8 @@ final class AIHardwareOrchestrator: ObservableObject {
             ],
             "temperature": 0.4
         ]
-        guard let url = URL(string: endpoint),
-              let payload = try? JSONSerialization.data(withJSONObject: body) else {
+        let url = try await resolvedChatURL()
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url, timeoutInterval: 120)

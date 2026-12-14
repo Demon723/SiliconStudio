@@ -1476,6 +1476,61 @@ do {
           "empty report parses clean")
 }
 
+// ---------- MLX backend ----------
+section("MLXBackend")
+do {
+    check(MLXBackend.chatCompletionsURL(port: 8080)?.absoluteString ==
+          "http://127.0.0.1:8080/v1/chat/completions", "chat URL on default port")
+    check(MLXBackend.chatCompletionsURL(port: 8083)?.absoluteString ==
+          "http://127.0.0.1:8083/v1/chat/completions", "chat URL honors port")
+    check(MLXBackend.portCandidates == Array(8080...8085), "port range 8080-8085")
+    check(MLXBackend.locateBinary() != nil, "mlx_lm.server found on this machine")
+    check(MLXBackend.binaryCandidates().contains("/opt/homebrew/bin/mlx_lm.server"),
+          "binary candidates include homebrew path")
+    // mlx:// parses as a URL but is not http(s) — it must go through
+    // MLXBackend.ensureServer, never URLSession directly.
+    check(URL(string: "mlx://")?.scheme == "mlx" &&
+          URL(string: "mlx://")?.scheme != "http" &&
+          URL(string: "mlx://")?.scheme != "https",
+          "mlx:// is a non-http scheme — needs the MLX resolver")
+}
+
+// ---------- Silli training data ----------
+section("SilliTrainingData")
+do {
+    let c1 = SilliTrainingData.corpus()
+    let c2 = SilliTrainingData.corpus()
+    check(c1 == c2, "corpus deterministic")
+    check(c1.count > 1000, "corpus covers >1000 prompts (got \(c1.count))")
+    check(Set(c1).count == c1.count, "corpus deduplicated")
+    check(c1.allSatisfy { $0.contains("with") || $0.contains("based") },
+          "corpus prompts are well-formed")
+    // Export smoke test: 3 examples round-trip as chat JSONL.
+    let tmp = FileManager.default.temporaryDirectory
+        .appendingPathComponent("silli-train-test.jsonl")
+    let n = try? await SilliTrainingData.exportJSONL(to: tmp, limit: 3)
+    check(n == 3, "export wrote 3 examples")
+    let text = (try? String(contentsOf: tmp, encoding: .utf8)) ?? ""
+    let lines = text.split(separator: "\n")
+    check(lines.count == 3, "JSONL has 3 lines")
+    if let first = lines.first,
+       let data = first.data(using: .utf8),
+       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+       let msgs = obj["messages"] as? [[String: Any]] {
+        check(msgs.count == 3, "each line has system+user+assistant")
+        check((msgs[0]["role"] as? String) == "system" &&
+              (msgs[2]["role"] as? String) == "assistant", "message roles ordered")
+        // Assistant content must decode as a valid AIHardwareSpec.
+        if let content = msgs[2]["content"] as? String,
+           let specData = content.data(using: .utf8) {
+            check((try? JSONDecoder().decode(AIHardwareSpec.self,
+                                              from: specData)) != nil,
+                  "assistant content is valid AIHardwareSpec JSON")
+        } else { check(false, "assistant content missing") }
+    } else { check(false, "JSONL line unparseable") }
+    try? FileManager.default.removeItem(at: tmp)
+}
+
 // ---------- Summary ----------
 print("\n========================================")
 print("RESULT: \(pass) passed, \(fail) failed")

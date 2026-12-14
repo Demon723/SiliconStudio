@@ -353,6 +353,7 @@ struct ContentView: View {
             HStack(spacing: 6) {
                 ForEach([("Ollama", "http://localhost:11434/v1/chat/completions", "llama3.2:3b"),
                          ("LM Studio", "http://localhost:1234/v1/chat/completions", "local-model"),
+                         ("MLX", "mlx://", "mlx-community/Qwen2.5-3B-Instruct-4bit"),
                          ("Devin SWE", "devin://", "swe-2-flash-medium")], id: \.0) { name, url, mdl in
                     Button(name) {
                         orchestrator.endpoint = url
@@ -365,6 +366,15 @@ struct ContentView: View {
                         .background(orchestrator.endpoint == url ? UI.accent.opacity(0.85) : UI.field,
                                     in: Capsule())
                         .foregroundStyle(.white)
+                }
+                if orchestrator.endpoint.hasPrefix("mlx://") {
+                    TextField("MLX model (HF id or path)", text: $orchestrator.model)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11))
+                        .foregroundStyle(UI.textDim)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 28)
+                        .background(UI.field.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
                 }
                 TextField("Endpoint", text: $orchestrator.endpoint)
                 .textFieldStyle(.plain)

@@ -58,7 +58,8 @@ enum SignalIntegrity {
             for i in stride(from: 0, to: net.routePoints.count - 1, by: 2) {
                 let a = net.routePoints[i].split(separator: ",")
                 let b = net.routePoints[i + 1].split(separator: ",")
-                if let ax = Double(a[0]), let ay = Double(a[1]),
+                if a.count >= 2, b.count >= 2,
+                   let ax = Double(a[0]), let ay = Double(a[1]),
                    let bx = Double(b[0]), let by = Double(b[1]) {
                     lenMm += hypot(bx - ax, by - ay)
                 }

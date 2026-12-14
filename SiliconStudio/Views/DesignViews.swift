@@ -194,7 +194,7 @@ struct PCBTopView: View {
                             guard tr.count >= 4 else { continue }
                             var path = Path()
                             path.move(to: P(tr[0], tr[1]))
-                            for i in stride(from: 2, to: tr.count, by: 2) {
+                            for i in stride(from: 2, to: tr.count - 1, by: 2) {
                                 path.addLine(to: P(tr[i], tr[i + 1]))
                             }
                             let netIdx = ti < project.routedTraceNetIndices.count

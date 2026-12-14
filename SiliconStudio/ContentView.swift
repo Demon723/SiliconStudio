@@ -179,8 +179,9 @@ struct ContentView: View {
                         }
                     }
                     guard let win = NSApp.windows.first,
-                          let rep = win.contentView?.bitmapImageRepForCachingDisplay(in: win.contentView!.bounds) else { return }
-                    win.contentView?.cacheDisplay(in: win.contentView!.bounds, to: rep)
+                          let cv = win.contentView,
+                          let rep = cv.bitmapImageRepForCachingDisplay(in: cv.bounds) else { return }
+                    cv.cacheDisplay(in: cv.bounds, to: rep)
                     guard let png = rep.representation(using: .png, properties: [:]) else { return }
                     try? png.write(to: URL(fileURLWithPath: NSHomeDirectory() + "/Desktop/window_shot.png"))
                 }
@@ -1519,7 +1520,14 @@ struct ContentView: View {
             } else {
                 reply = "Generate a device first."
             }
-        } else if t.contains("lora") || t.contains("radio") {
+        } else if (t.contains("lora") || t.contains("radio")) &&
+                  // Mutation commands on radio parts must fall through to
+                  // the remove/move branches — otherwise "remove the radio
+                  // module" would append LoRa to the prompt instead.
+                  !(t.hasPrefix("remove ") || t.hasPrefix("delete ") ||
+                    t.hasPrefix("drop ") || t.hasPrefix("move ") ||
+                    t.hasPrefix("rotate ") || t.hasPrefix("nudge ") ||
+                    t.hasPrefix("place ")) {
             orchestrator.prompt += orchestrator.prompt.isEmpty ? " with LoRa radio" : ", plus a LoRa radio module"
             reply = "Added LoRa to the prompt — press Generate to rebuild."
         } else if t.contains("drop test") || t.contains("droptest") {
@@ -1714,7 +1722,10 @@ struct ContentView: View {
                             }
                         }.joined(separator: "\n")
             }
-        } else if t.contains("explain") || t.contains("vdd") || t.contains("net") {
+        } else if t.contains("explain") || t.contains("vdd") ||
+                  // Word-boundary "net"/"nets" — substring matching would
+                  // swallow "network", "subnet", "planet", "cabinet", etc.
+                  t.range(of: #"\bnets?\b"#, options: .regularExpression) != nil {
             if let p = orchestrator.project {
                 let net = p.nets.first { t.contains($0.name.lowercased()) || t.contains($0.name.lowercased().replacingOccurrences(of: "_", with: "")) }
                 if let n = net {

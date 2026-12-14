@@ -401,13 +401,17 @@ enum ManufacturingExporter {
     /// JLCPCB/centroid CPL: Designator, Mid X, Mid Y, Rotation, Layer.
     /// Coordinates converted to bottom-left origin, mm (y flipped).
     static func cplCSV(_ p: HardwareProject) -> String {
+        func q(_ v: String) -> String {
+            v.contains(",") || v.contains("\"") || v.contains("\n")
+                ? "\"\(v.replacingOccurrences(of: "\"", with: "\"\""))\"" : v
+        }
         var s = "Designator,Mid X,Mid Y,Rotation,Layer\n"
         for c in p.components {
             let layer = c.zMm >= 0 ? "top" : "bottom"
             // Board coords are top-down; CPL expects bottom-left origin.
             let y = p.pcbHeightMm - c.yMm
             let rot = Int(c.rotationDeg.truncatingRemainder(dividingBy: 360))
-            s += "\(c.reference),\(fmt(c.xMm)),\(fmt(y)),\(rot),\(layer)\n"
+            s += "\(q(c.reference)),\(fmt(c.xMm)),\(fmt(y)),\(rot),\(layer)\n"
         }
         return s
     }
@@ -424,7 +428,7 @@ enum ManufacturingExporter {
                     ? "\"\(v.replacingOccurrences(of: "\"", with: "\"\""))\"" : v
             }
             let lcscNum = lcsc[c.reference].map(String.init) ?? ""
-            s += "\(q(c.reference)),\(q(c.name)),\(q(c.partNumber)),\(lcscNum)," +
+            s += "\(q(c.reference)),\(q(c.name)),\(q(c.partNumber)),\(q(lcscNum))," +
                  "\(c.widthMm)x\(c.heightMm)mm,\(c.quantity)\n"
         }
         return s

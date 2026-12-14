@@ -399,7 +399,8 @@ struct Hardware3DViewport: NSViewRepresentable {
                                   material: material(b.color, roughness: 0.3,
                                                       emissive: b.color),
                                   chamfer: 0.3)
-                blk.position = SCNVector3(b.dx, b.dy, chip.geometry!.boundingBox.max.z + 0.5)
+                guard let chipGeo = chip.geometry else { continue }
+                blk.position = SCNVector3(b.dx, b.dy, chipGeo.boundingBox.max.z + 0.5)
                 blk.name = b.name
                 dieGroup.addChildNode(blk)
             }

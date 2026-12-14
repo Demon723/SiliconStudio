@@ -153,6 +153,11 @@ do {
     check(usb.impedanceOhm > 20 && usb.impedanceOhm < 120, "Z0 estimate plausible: \(String(format: "%.0f", usb.impedanceOhm))Ω")
     check(usb.eyeSamples.count == 80, "eye diagram has 80 samples")
     check(!gpio.isHighSpeed && gpio.verdict == "—", "GPIO skipped as low-speed")
+    // Malformed routePoints must not crash (pre-fix: a[1] out-of-bounds).
+    var malformed = p
+    malformed.nets[0].routePoints = ["10,70", "bad", "30,70", "30,60"]
+    let rep2 = SignalIntegrity.analyze(malformed)
+    check(rep2.count == reports.count, "malformed routePoints handled without crash")
 }
 
 // ---------- MechanicalAnalysis ----------
@@ -1057,6 +1062,15 @@ do {
           "DSN pin refs unquoted")
     // And the pin must appear in that component's library image.
     check(dsnPinned.contains("(pin PS_") , "DSN image pins emitted")
+
+    // CSV escaping: commas/quotes in refs and LCSC fields must not break columns.
+    var csvEvil = p
+    csvEvil.components[0].reference = "J1,\"X\""
+    let cplEvil = ManufacturingExporter.cplCSV(csvEvil)
+    check(cplEvil.contains("\"J1,\"\"X\"\"\""), "CPL escapes commas/quotes in ref")
+    let bomEvil = ManufacturingExporter.jlcpcbBOM(csvEvil, lcsc: ["J1,\"X\"": 123])
+    check(bomEvil.contains("\"J1,\"\"X\"\"\",") && bomEvil.contains(",123,"),
+          "JLCPCB BOM escapes ref + LCSC")
 }
 
 // ---------- Fab quote + pre-flight (JLCPCB model) ----------
